@@ -1,0 +1,5 @@
+node_modules/
+dist/
+qa/work/
+*.blend1
+__pycache__/

@@ -1,0 +1,11 @@
+import { Group } from 'three';
+import { Sky } from './Atmosphere.js';
+import { Fireflies } from './Particles.js';
+import { Vegetation } from './Landscape.js';
+import { Lake } from './Lake.js';
+
+/** Everything around the building: sky, planting, fireflies and - on tall screens only - the lake of Reference 2. */
+export function Environment({ sky, plate, foliage, data, density }) {
+  const g = new Group(); g.sky = Sky(sky); g.trees = Vegetation(foliage, data.leaf, density); g.flies = Fireflies(data.fireflies); g.lake = Lake(sky, plate);
+  g.add(g.sky, g.trees, g.flies, g.lake); return g;
+}

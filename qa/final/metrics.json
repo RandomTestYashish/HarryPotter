@@ -1,0 +1,17 @@
+{
+  "plate": {
+    "mean_abs_diff_pct": 0.54,
+    "ssim": 0.9806,
+    "psnr": 36.39
+  },
+  "model": {
+    "mean_abs_diff_pct": 5.3,
+    "ssim": 0.5795,
+    "psnr": 19.39
+  },
+  "geometry_silhouette": {
+    "iou": 0.9778,
+    "median_edge_error_px": 1.0,
+    "p90_edge_error_px": 3.2
+  }
+}

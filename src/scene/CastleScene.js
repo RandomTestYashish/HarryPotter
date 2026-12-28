@@ -1,0 +1,69 @@
+import { FileLoader, HalfFloatType, LinearMipmapLinearFilter, LoadingManager, NoToneMapping, RepeatWrapping, Scene, SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer, WebGLRenderTarget, NoColorSpace, Timer } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CastleCamera, PHOTO } from './Camera.js';
+import { CastleModel } from './CastleModel.js';
+import { Environment } from './Environment.js';
+import { Lighting } from './Lighting.js';
+import { captureDepth, plateWrap, shared } from './Projection.js';
+
+const BASE = import.meta.env.BASE_URL;
+
+export class CastleScene {
+  constructor(canvas, { still = false, look = 'plate', dpr, onProgress = () => {} } = {}) {
+    this.canvas = canvas; this.still = still; this.onProgress = onProgress; this.look = look; this.time = 0;
+    this.small = Math.min(innerWidth, innerHeight) < 600; this.motion = still || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = NoToneMapping; this.renderer.setClearColor(0x04101d); this.maxDpr = dpr ?? Math.min(devicePixelRatio, this.small ? 1.75 : 2); this.dpr = this.maxDpr;
+    this.scene = new Scene(); this.camera = new CastleCamera(); this.clock = new Timer();
+  }
+  async load() {
+    const mgr = new LoadingManager(); mgr.onProgress = (_, a, b) => this.onProgress(a / b);
+    const tl = new TextureLoader(mgr), aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    const tex = async (n, { srgb = true, repeat = false, channel = 0, flip = !repeat } = {}) => {
+      const t = await tl.loadAsync(`${BASE}textures/${n}.webp`); t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace; t.flipY = flip; t.channel = channel; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = aniso;
+      if (repeat) t.wrapS = t.wrapT = RepeatWrapping; return t; };
+    const files = new FileLoader(mgr), bin = new FileLoader(mgr).setResponseType('arraybuffer');
+    const [gltf, json, foliage, plate, mask, sky, stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag] = await Promise.all([
+      new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASE}models/castle.glb`), files.loadAsync(`${BASE}models/scene.json`), bin.loadAsync(`${BASE}models/foliage.bin`), tex('plate'), tex('lightmask', { srgb: false }), tex('sky'),
+      tex('stone_albedo', { repeat: true }), tex('stone_normal', { repeat: true, srgb: false }), tex('slate_albedo', { repeat: true }), tex('slate_normal', { repeat: true, srgb: false }),
+      tex('rock_albedo', { repeat: true, channel: 1 }), tex('rock_normal', { repeat: true, srgb: false, channel: 1 }), tex('lightmap-castle', { channel: 1, flip: false }), tex('lightmap-crag', { channel: 1, flip: false })]);
+    rock.repeat.set(16, 3.6); rockN.repeat.set(16, 3.6);
+    shared.uPlate.value = plateWrap(plate); shared.uMask.value = plateWrap(mask); shared.uProjection.value = this.look === 'model' ? 0 : 1;
+    const data = JSON.parse(json);
+    this.castle = CastleModel(gltf, { stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag });
+    this.env = Environment({ sky, plate, foliage, data, density: this.small ? .7 : 1 });
+    this.scene.add(Lighting(), this.castle, this.env);
+    if (this.look === 'clay') { const { clay } = await import('./clay.js'); clay(this); }
+    const rt = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(this.renderer, rt); this.composer.addPass(new RenderPass(this.scene, this.camera));
+    // the plate already carries photographic glow; the modelled look needs its own
+    this.bloom = new UnrealBloomPass(new Vector2(4, 4), this.look === 'model' ? .28 : .05, .35, .72); if (this.look !== 'clay') this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+    this.env.flies.visible = false; this.env.sky.visible = false; captureDepth(this.renderer, this.scene, this.camera, this.small ? 1024 : 2048); this.env.flies.visible = this.look !== 'clay'; this.env.sky.visible = true;
+    this.resize(); addEventListener('resize', () => this.resize());
+    if (this.motion) addEventListener('pointermove', (e) => { this.camera.pointer.x = e.clientX / innerWidth * 2 - 1; this.camera.pointer.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+    this.render(0); return this;
+  }
+  resize() {
+    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
+    this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.dpr); this.composer.setSize(w, h);
+    this.camera.frame(w / h); this.camera.updateProjectionMatrix(); this.env.lake.visible = this.camera.window.y1 > PHOTO.height + 60;
+    const win = this.camera.window; this.env.flies.material.uniforms.uScale.value = h * this.dpr / (win.y1 - win.y0); if (!this.motion) this.render(0);
+  }
+  render(dt) {
+    this.time += dt; shared.uTime.value = this.time; const a = this.motion * Math.min(1, this.time / 5); shared.uAlive.value = a; shared.uWind.value = a;
+    this.camera.update(this.time, dt, this.motion); this.env.lake.userData.update(this.time, a); this.composer.render(dt);
+  }
+  start() {
+    if (!this.motion) return this.render(0); this.clock.update(); let slow = 0, frames = 0;
+    this.renderer.setAnimationLoop(() => {
+      this.clock.update(); const dt = this.clock.getDelta(); this.render(Math.min(dt, .1));
+      if (++frames > 40) { slow = dt > 1 / 32 ? slow + 1 : Math.max(0, slow - 1); if (slow > 24 && this.dpr > .75) { this.dpr = Math.max(.75, this.dpr * .8); slow = 0; frames = 0; this.resize(); } } // hold frame rate on weak GPUs
+    });
+    document.addEventListener('visibilitychange', () => this.clock.update());
+  }
+}

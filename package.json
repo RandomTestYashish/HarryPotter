@@ -1,0 +1,37 @@
+{
+  "name": "castle-at-midnight",
+  "version": "1.0.0",
+  "description": "",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "model:compress": "gltf-transform meshopt assets/models/castle.glb public/models/castle.glb --level medium",
+    "qa:shoot": "node tools/qa/shoot.mjs qa/work \"plate:still&ui=0&dpr=1:1672x941\" \"model:still&ui=0&look=model&dpr=1:1672x941\" \"clay:still&ui=0&look=clay&dpr=1:1672x941\"",
+    "qa:compare": "python3 tools/qa/compare.py qa/work qa/final"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RandomTestYashish/HarryPotter.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/RandomTestYashish/HarryPotter/issues"
+  },
+  "homepage": "https://github.com/RandomTestYashish/HarryPotter#readme",
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  },
+  "private": true,
+  "type": "module"
+}

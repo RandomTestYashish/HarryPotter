@@ -1,0 +1,17 @@
+/** One small mark, a hairline loader, and a still-image fallback. Nothing competes with the castle. */
+export class MinimalUI {
+  constructor(root, { hidden = false } = {}) {
+    this.root = root;
+    root.innerHTML = `<div class="loader"><span></span></div>${hidden ? '' : '<div class="mark"><b>THE CASTLE</b><i>on the crag, past midnight</i></div>'}`;
+    this.bar = root.querySelector('.loader span');
+  }
+  progress(p) { this.bar.style.transform = `scaleX(${p})`; }
+  ready() { document.body.classList.add('ready'); }
+  fail(message, poster) {
+    document.body.classList.add('failed');
+    document.body.style.backgroundImage = `url(${poster})`;
+    this.root.querySelector('.mark')?.remove();
+    const p = document.createElement('p'); p.className = 'note'; p.setAttribute('role', 'status'); p.textContent = message;
+    this.root.append(p);
+  }
+}
