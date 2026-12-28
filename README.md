@@ -14,6 +14,10 @@ npm run dev
 
 Then open the address Vite prints. For a production build, use `npm run build` and `npm run preview`.
 
+## Live site
+
+Every push to `main` deploys to https://randomtestyashish.github.io/HarryPotter/ through `.github/workflows/pages.yml`. This needs Settings → Pages → Source set to **GitHub Actions**, and `main` as the default branch.
+
 ## How it works
 
 1. **Modelled in Blender.** `tools/blender/castle_parts.py` holds every tower, wall and roof as separate components, measured from the reference and un-projected through its solved camera. See `docs/REFERENCE_ANALYSIS.md`.
