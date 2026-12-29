@@ -21,7 +21,7 @@ export const projectionGLSL = /* glsl */`
   }
   float stir(vec2 px) { // extra light from the visitor: a soft pool under the pointer and a ring spreading from a click
     vec2 a = px - uTouch.xy; float r = (length(px - uWave.xy) - uWave.z) / 95.;
-    return uTouch.z * .55 * exp(-dot(a, a) / 14000.) + uWave.w * 1.5 * exp(-r * r);
+    return uTouch.z * .3 * exp(-dot(a, a) / 14000.) + uWave.w * 1.5 * exp(-r * r);
   }
   vec3 castPlate(vec3 restPos, vec3 model) {
     if (uProjection < .001) return model;

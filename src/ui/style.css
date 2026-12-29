@@ -1,21 +1,22 @@
+@import "@fontsource/cinzel-decorative/latin-700.css";
 * { box-sizing: border-box; margin: 0; }
 html, body { width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; background: #04101d; overscroll-behavior: none; }
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; opacity: 0; transition: opacity 1.8s ease; touch-action: none; }
 .ready #scene { opacity: 1; }
 #ui { position: fixed; inset: 0; pointer-events: none; color: #d9c7a0; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
 .mark { position: absolute; top: max(28px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; opacity: 0; transition: opacity 2.4s ease 1.2s; }
-.mark b { display: block; font-weight: 400; font-size: 14px; letter-spacing: .3em; text-indent: .3em; }
-.mark i { display: block; margin-top: 7px; font-size: 13px; color: #93a3b1; }
-.ready .mark { opacity: .8; }
+.mark h1 { font: 700 30px/1.15 "Cinzel Decorative", "Iowan Old Style", Palatino, serif; background: linear-gradient(#ffe3a6, #e9a344 48%, #a75d1c 78%, #dc9238); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1px 1px #0009) drop-shadow(0 0 12px #e08a2a44); padding: 0 .1em; }
+.mark i { display: block; margin-top: 3px; font-size: 13px; color: #93a3b1; }
+.ready .mark { opacity: .95; }
 .loader { position: absolute; left: 50%; top: 50%; width: 132px; height: 1px; margin-left: -66px; background: #ffffff1c; transition: opacity .8s; }
 .loader span { display: block; height: 100%; background: #e2a24a; transform-origin: left; transform: scaleX(0); transition: transform .4s; }
 .ready .loader, .failed .loader { opacity: 0; }
 .failed { background: #04101d center / cover no-repeat; }
 .failed #scene { display: none; }
 .note { position: absolute; bottom: max(26px, env(safe-area-inset-bottom)); left: 24px; right: 24px; text-align: center; font-size: 14px; color: #c9cfd6; }
-@media (max-width: 600px) { .mark b { font-size: 12px; } .mark i { font-size: 12px; } }
+@media (max-width: 600px) { .mark h1 { font-size: 26px; } .mark i { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { #scene, .mark { transition: none; } }
-@media (min-aspect-ratio: 19/10) { .mark { left: 32px; right: auto; text-align: left; } .mark b { text-indent: 0; } }
+@media (min-aspect-ratio: 19/10) { .mark { left: 32px; right: auto; text-align: left; } .mark h1 { padding: 0; } }
 .hint { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 14px; font-style: italic; color: #b9c2ca; text-shadow: 0 1px 8px #000; animation: hint 1.6s ease 3s both; transition: opacity .8s; }
 .hint.gone { animation: none; opacity: 0; }
 @keyframes hint { from { opacity: 0; } to { opacity: .8; } }

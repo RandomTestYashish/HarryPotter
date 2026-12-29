@@ -2,7 +2,7 @@
 export class MinimalUI {
   constructor(root, { hidden = false } = {}) {
     this.root = root;
-    root.innerHTML = `<div class="loader"><span></span></div>${hidden ? '' : '<div class="mark"><b>THE CASTLE</b><i>on the crag, past midnight</i></div>'}`;
+    root.innerHTML = `<div class="loader"><span></span></div>${hidden ? '' : '<div class="mark"><h1>The Castle</h1><i>on the crag, past midnight</i></div>'}`;
     this.bar = root.querySelector('.loader span');
   }
   progress(p) { this.bar.style.transform = `scaleX(${p})`; }

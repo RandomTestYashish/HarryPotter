@@ -20,7 +20,7 @@ https://randomtestyashish.github.io/HarryPotter/ is served from the `gh-pages` b
 
 ## Interaction
 
-Moving the pointer trails gold sparkles and warms nearby windows. Dragging looks around, glides on release and drifts home. A click or tap sends a ring of light through the castle. It is all off when the visitor prefers reduced motion. See `src/scene/Interaction.js` and `src/scene/Sparkles.js`.
+Moving the pointer trails faint amber embers and warms nearby windows. Dragging looks around, glides on release and drifts home. A click or tap sends a ring of light through the castle. It is all off when the visitor prefers reduced motion. See `src/scene/Interaction.js` and `src/scene/Sparkles.js`.
 
 ## How it works
 
