@@ -14,4 +14,4 @@ export function CastleModel(gltf, tex) {
   root.userData = { triangles, mats };
   return root;
 }
-export const hillMaterial = () => castOnto(new MeshBasicMaterial({ color: new Color(.0012, .0034, .0052), side: DoubleSide }));
+export const hillMaterial = () => castOnto(new MeshBasicMaterial({ color: new Color(.0012, .0034, .0052), side: DoubleSide }), { plainWhenHidden: true });

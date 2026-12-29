@@ -8,14 +8,16 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CastleCamera, PHOTO } from './Camera.js';
 import { CastleModel } from './CastleModel.js';
 import { Environment } from './Environment.js';
+import { Interaction } from './Interaction.js';
 import { Lighting } from './Lighting.js';
 import { captureDepth, plateWrap, shared } from './Projection.js';
+import { Sparkles } from './Sparkles.js';
 
 const BASE = import.meta.env.BASE_URL;
 
 export class CastleScene {
-  constructor(canvas, { still = false, look = 'plate', dpr, onProgress = () => {} } = {}) {
-    this.canvas = canvas; this.still = still; this.onProgress = onProgress; this.look = look; this.time = 0;
+  constructor(canvas, { still = false, look = 'plate', dpr, onProgress = () => {}, onFirstUse } = {}) {
+    this.canvas = canvas; this.still = still; this.onProgress = onProgress; this.onFirstUse = onFirstUse; this.look = look; this.time = 0;
     this.small = Math.min(innerWidth, innerHeight) < 600; this.motion = still || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NoToneMapping; this.renderer.setClearColor(0x04101d); this.maxDpr = dpr ?? Math.min(devicePixelRatio, this.small ? 1.75 : 2); this.dpr = this.maxDpr;
@@ -37,7 +39,7 @@ export class CastleScene {
     const data = JSON.parse(json);
     this.castle = CastleModel(gltf, { stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag });
     this.env = Environment({ sky, plate, foliage, data, density: this.small ? .7 : 1 });
-    this.scene.add(Lighting(), this.castle, this.env);
+    this.sparkles = new Sparkles(); this.scene.add(Lighting(), this.castle, this.env, this.sparkles);
     if (this.look === 'clay') { const { clay } = await import('./clay.js'); clay(this); }
     const rt = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.renderer, rt); this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -45,18 +47,18 @@ export class CastleScene {
     this.bloom = new UnrealBloomPass(new Vector2(4, 4), this.look === 'model' ? .28 : .05, .35, .72); if (this.look !== 'clay') this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     this.env.flies.visible = false; this.env.sky.visible = false; captureDepth(this.renderer, this.scene, this.camera, this.small ? 1024 : 2048); this.env.flies.visible = this.look !== 'clay'; this.env.sky.visible = true;
     this.resize(); addEventListener('resize', () => this.resize());
-    if (this.motion) addEventListener('pointermove', (e) => { this.camera.pointer.x = e.clientX / innerWidth * 2 - 1; this.camera.pointer.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+    if (this.motion) this.interaction = new Interaction(this.canvas, this.camera, this.sparkles, this.onFirstUse);
     this.render(0); return this;
   }
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.dpr); this.composer.setSize(w, h);
-    this.camera.frame(w / h); this.camera.updateProjectionMatrix(); this.env.lake.visible = this.camera.window.y1 > PHOTO.height + 60;
+    this.sparkles.resize(w, h, this.dpr); this.camera.frame(w / h); this.camera.updateProjectionMatrix(); this.env.lake.visible = this.camera.window.y1 > PHOTO.height + 60;
     const win = this.camera.window; this.env.flies.material.uniforms.uScale.value = h * this.dpr / (win.y1 - win.y0); if (!this.motion) this.render(0);
   }
   render(dt) {
     this.time += dt; shared.uTime.value = this.time; const a = this.motion * Math.min(1, this.time / 5); shared.uAlive.value = a; shared.uWind.value = a;
-    this.camera.update(this.time, dt, this.motion); this.env.lake.userData.update(this.time, a); this.composer.render(dt);
+    this.interaction?.update(dt); this.sparkles.update(dt); this.camera.update(this.time, dt, this.motion); this.env.lake.userData.update(this.time, a); this.composer.render(dt);
   }
   start() {
     if (!this.motion) return this.render(0); this.clock.update(); let slow = 0, frames = 0;

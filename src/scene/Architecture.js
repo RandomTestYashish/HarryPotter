@@ -9,7 +9,7 @@ export function architectureMaterials(t) {
   const glass = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
   castOnto(glass); const patch = glass.onBeforeCompile;
   glass.onBeforeCompile = (s) => { patch(s); s.fragmentShader = s.fragmentShader.replace('outgoingLight = castPlate', `
-      float cell = fract(sin(dot(floor(vRest.xy * .9), vec2(12.99, 78.23))) * 43758.5); outgoingLight *= 1.15 * flicker(cell);
+      float cell = fract(sin(dot(floor(vRest.xy * .9), vec2(12.99, 78.23))) * 43758.5); outgoingLight *= 1.15 * flicker(cell) * (1. + stir(photoPixel(vRest)));
       outgoingLight = castPlate`); };
   return {
     stone: std({ map: t.stone, normalMap: t.stoneN, normalScale: new Vector2(.9, .9), roughness: .92 }),

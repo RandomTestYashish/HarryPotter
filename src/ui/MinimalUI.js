@@ -7,10 +7,16 @@ export class MinimalUI {
   }
   progress(p) { this.bar.style.transform = `scaleX(${p})`; }
   ready() { document.body.classList.add('ready'); }
+  showHint() {
+    if (!this.root.querySelector('.mark')) return;
+    this.hint = document.createElement('p'); this.hint.className = 'hint'; this.hint.textContent = 'Drag to look around. Click to wake the lights.';
+    this.root.append(this.hint);
+  }
+  hideHint() { this.hint?.classList.add('gone'); }
   fail(message, poster) {
     document.body.classList.add('failed');
     document.body.style.backgroundImage = `url(${poster})`;
-    this.root.querySelector('.mark')?.remove();
+    this.root.querySelector('.mark')?.remove(); this.hint?.remove();
     const p = document.createElement('p'); p.className = 'note'; p.setAttribute('role', 'status'); p.textContent = message;
     this.root.append(p);
   }

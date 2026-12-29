@@ -1,4 +1,4 @@
-import { DepthTexture, FloatType, MirroredRepeatWrapping, WebGLRenderTarget, NearestFilter, Vector2 } from 'three';
+import { DepthTexture, FloatType, MirroredRepeatWrapping, WebGLRenderTarget, NearestFilter, Vector2, Vector3, Vector4 } from 'three';
 import { PHOTO } from './Camera.js';
 
 /**
@@ -9,14 +9,19 @@ import { PHOTO } from './Camera.js';
 export const shared = {
   uPlate: { value: null }, uMask: { value: null }, uDepth: { value: null }, uProjection: { value: 1 }, uTime: { value: 0 }, uAlive: { value: 0 }, uWind: { value: 0 },
   uNearFar: { value: new Vector2(14, 2400) }, uDepthReady: { value: 0 },
+  uTouch: { value: new Vector3() }, uWave: { value: new Vector4() }, // photo px: hover glow (x, y, amount), click ring (x, y, radius, amount)
 };
 
 export const projectionGLSL = /* glsl */`
-  uniform sampler2D uPlate, uMask, uDepth; uniform float uProjection, uTime, uAlive, uDepthReady; uniform vec2 uNearFar;
+  uniform sampler2D uPlate, uMask, uDepth; uniform float uProjection, uTime, uAlive, uDepthReady; uniform vec2 uNearFar; uniform vec3 uTouch; uniform vec4 uWave;
   vec2 photoPixel(vec3 p) { return vec2(p.x, -p.y) / -p.z * ${PHOTO.focal.toFixed(1)} + vec2(${PHOTO.cx.toFixed(1)}, ${PHOTO.horizon.toFixed(1)}); }
   float flicker(float phase) {
     float s = phase * 91.7; float slow = sin(uTime * (.35 + phase * .5) + s) * .5 + sin(uTime * (1.3 + phase) + s * 2.3) * .3 + sin(uTime * 5.1 + s * 3.7) * .12;
     return 1. + uAlive * (.13 * slow - .03);
+  }
+  float stir(vec2 px) { // extra light from the visitor: a soft pool under the pointer and a ring spreading from a click
+    vec2 a = px - uTouch.xy; float r = (length(px - uWave.xy) - uWave.z) / 95.;
+    return uTouch.z * .55 * exp(-dot(a, a) / 14000.) + uWave.w * 1.5 * exp(-r * r);
   }
   vec3 castPlate(vec3 restPos, vec3 model) {
     if (uProjection < .001) return model;
@@ -24,7 +29,7 @@ export const projectionGLSL = /* glsl */`
     vec2 out2 = max(max(-px, px - size), 0.); float inside = 1. - smoothstep(0., 90., max(out2.x, out2.y));
     if (inside <= 0. || -restPos.z < 1.) return model;
     vec3 plate = texture2D(uPlate, uv).rgb; vec4 mask = texture2D(uMask, uv);
-    plate *= mix(1., flicker(mask.g), smoothstep(.05, .6, mask.r));
+    float more = stir(px); plate *= mix(1., flicker(mask.g), smoothstep(.05, .6, mask.r)) * (1. + more * (smoothstep(.02, .5, mask.r) * .9 + .28));
     vec2 q = clamp(uv, .001, .999), e = vec2(1.6, 0.) / size.x;   // farthest of five taps: leaf edges must not count as hidden
     float z = max(texture2D(uDepth, q).r, max(max(texture2D(uDepth, q + e.xy).r, texture2D(uDepth, q - e.xy).r), max(texture2D(uDepth, q + e.yx * 1.777).r, texture2D(uDepth, q - e.yx * 1.777).r))) * 2. - 1.;
     float seen = 2. * uNearFar.x * uNearFar.y / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
@@ -33,12 +38,12 @@ export const projectionGLSL = /* glsl */`
     return mix(model, mix(plate, fill, hidden), inside * uProjection);
   }`;
 
-/** Adds the projection stage to a built-in material. */
-export function castOnto(material) {
+/** Adds the projection stage to a built-in material. plainWhenHidden: use only the material's own colour where the photo cannot see. */
+export function castOnto(material, { plainWhenHidden = false } = {}) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = (modelMatrix * vec4(position, 1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest;\n${projectionGLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest;\n${plainWhenHidden ? projectionGLSL.replace('rgb, .8)', 'rgb, 0.)') : projectionGLSL}`)
       .replace('#include <opaque_fragment>', 'outgoingLight = castPlate(vRest, outgoingLight);\n#include <opaque_fragment>');
   };
   return material;

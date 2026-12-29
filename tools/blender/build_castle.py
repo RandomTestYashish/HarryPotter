@@ -59,39 +59,60 @@ tree = bvh(parts); nbuilt = sum(len(p.f) for p in parts if p.name not in ('Crag'
 def on_castle(x, y): i = tree.ray_cast(Vector((0, 0, 0)), Vector(((x - CX) / F, 1, (HY - y) / F)).normalized())[2]; return i is not None and i < nbuilt
 
 # ---- windows: placed by casting every measured photo position onto the model -------------------------------------
-win = Part('Windows'); parts.append(win); boxes = np.zeros((H_, W_), bool); miss = []
-def glow(x, y, w, h):
-    q = lin[max(0, int(y - h / 2)):int(y + h / 2) + 1, max(0, int(x - w / 2)):int(x + w / 2) + 1].reshape(-1, 3)
-    return tuple(np.percentile(q, 70, axis=0))
-def put(x, y, w, h, l, mat='glass', arch=True):
-    hit, nrm = cast(tree, x, y)
-    if hit is None: miss.append((x, y)); return
-    s = hit[1] / F; nh = np.array([nrm[0], nrm[1]]); L = np.linalg.norm(nh)
-    if L < .25: nrm = np.array([0, -1, 0])
-    else: nrm = np.array([*nh / L, 0])
-    fac = max(.42, abs(nrm[1]))
-    win.window(hit, nrm, w * s / fac * .9, h * s * .94, glow(x, y, w, h), arch, l, mat, frame=.12 if w > 6 else .08)
-    boxes[max(0, int(y - h / 2 - 2)):int(y + h / 2 + 3), max(0, int(x - w / 2 - 2)):int(x + w / 2 + 3)] = True
-for x, y, w, h, l in W.ALL: put(x, y, w, h, l, 'dark' if (x, y) in W.DIM else 'glass', (x, y, w, h, l) not in W.EAST)
-# remaining small bright spots on the building that were not measured by hand
-R, G, B = np.moveaxis(rgb, -1, 0); lum = rgb.max(-1)
-spot = (lum > .80) & (lum - cv2.GaussianBlur(lum, (0, 0), 7) > .22) & (R > B * 1.25)
-spot &= ~boxes; spot[620:] = False; spot[430:, :430] = False
-lab, k = ndi.label(spot); lamps = [tuple(q) for q in W.LAMPS]
-for i, sl in enumerate(ndi.find_objects(lab)):
-    h, w = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start; y, x = (sl[0].stop + sl[0].start) / 2, (sl[1].stop + sl[1].start) / 2
-    if (lab[sl] == i + 1).sum() < 5 or w > 9 or h > 12 or not 205 < x < 1618: continue
-    hit, _ = cast(tree, x, y)
-    if hit is None or hit[1] > 230 or not on_castle(x, y): continue
-    if h >= w * 1.3: put(x, y, max(w, 2.5), h + 1, 1)
-    else: lamps.append((x, y))
-lampW = []
+win, frames = Part('Windows'), Part('WindowFrames'); parts += [win, frames]; boxes = np.zeros((H_, W_), bool); taken = []; dropped = []
+face_part, face_mat = [], []
+for i, p in enumerate(parts[:-2]): face_part += [i] * len(p.f); face_mat += [kit.MATS[m] for m in p.m]
+def probe(x, y):
+    h, nrm, i, _ = tree.ray_cast(Vector((0, 0, 0)), Vector(((x - CX) / F, 1, (HY - y) / F)).normalized())
+    if h is None: return None
+    h, nrm = np.array(h), np.array(nrm); return h, (-nrm if nrm @ h > 0 else nrm), face_part[i], face_mat[i]
+def wall_at(x, y, w, h):
+    """Is (x, y, w, h) clear, continuous stone? Returns (hit, normal) or None."""
+    c = probe(x, y)
+    if c is None or c[3] != 'stone' or abs(c[1][2]) > .35: return None
+    n = np.array([c[1][0], c[1][1], 0]); n /= np.linalg.norm(n); m = 1.3
+    for u in (-1, -.5, 0, .5, 1):
+        for v in (-1, -.5, 0, .5, 1):
+            q = probe(x + u * (w / 2 + m), y + v * (h / 2 + m))
+            if q is None or q[2] != c[2] or q[3] != 'stone' or abs((q[0] - c[0]) @ n) > .20 + .30 * abs(u) * (w > 5): return None
+    return c[0], n
+NUDGE = sorted(((dx, dy) for dx in np.arange(-6, 6.1, 1) for dy in np.arange(-7, 7.1, 1)), key=lambda q: q[0] ** 2 * 1.3 + q[1] ** 2)
+def glass(x, y, w, h, dim):
+    q = lin[max(0, int(y - h / 2)):int(y + h / 2) + 1, max(0, int(x - w / 2)):int(x + w / 2) + 1].reshape(-1, 3); b = float(np.clip(np.percentile(q.max(1), 75), .55, 1)) * (.10 if dim else 1)
+    return (b * 1.15, b * .53, b * .115)
+def build(x, y, w, h, l, hit, nrm, ww, wh, dim, arch=True):
+    k = len(win.f); win.window(hit, nrm, ww, wh, glass(x, y, w, h, dim), arch, l, 'glass', frame=.16 if w > 6 else .11)
+    # stone surrounds belong to the building, so they are baked with it instead of rendering black
+    keep = [i for i in range(k, len(win.f)) if kit.MATS[win.m[i]] != 'glass']
+    for i in keep: frames.add([win.v[j] for j in win.f[i]], [list(range(len(win.f[i])))], 'trim')
+    for i in reversed(keep): [q.pop(i) for q in (win.f, win.uv, win.m, win.s, win.c)]
+    boxes[max(0, int(y - h / 2 - 2)):int(y + h / 2 + 3), max(0, int(x - w / 2 - 2)):int(x + w / 2 + 3)] = True; taken.append((x, y, w, h))
+def put(x, y, w, h, l, dim=False, arch=True):
+    for k in (1, .85, .7):
+        for dx, dy in NUDGE:
+            X, Y, w1, h1 = x + dx, y + dy, w * k, h * k
+            if any(abs(X - a) < (w1 + c) / 2 + 1.6 and abs(Y - b) < (h1 + d) / 2 + 2 for a, b, c, d in taken): continue
+            r = wall_at(X, Y, w1, h1)
+            if r is None: continue
+            hit, n = r; s_ = hit[1] / F; return build(X, Y, w1, h1, l, hit, n, w1 * s_ / max(.45, abs(n[1])) * .92, h1 * s_ * .95, dim, arch)
+    dropped.append((x, y))
+ordered = sorted(W.ALL, key=lambda q: -q[2] * q[3])      # large windows claim their wall first
+for q in ordered: put(*q, (q[0], q[1]) in W.DIM, q not in W.EAST)
+g0, g1 = P(440, 0, cp.gx(440))[:2], P(360, 0, cp.gx(360))[:2]        # the gable wall is straight in plan: intersect it exactly
+def gable_d(x):
+    r, e = np.array([(x - CX) / F, 1.0]), g1 - g0; return (g0[0] * e[1] - g0[1] * e[0]) / (r[0] * e[1] - r[1] * e[0]) / D0
+for x, y, w, h, l in W.GABLE:
+    A_, B_ = P(x - w / 2, y, gable_d(x - w / 2) - .0006), P(x + w / 2, y, gable_d(x + w / 2) - .0006); t_ = B_ - A_; n = np.array([t_[1], -t_[0], 0]); n /= np.linalg.norm(n)
+    build(x, y, w, h, l, (A_ + B_) / 2, n if n[1] < 0 else -n, np.linalg.norm(t_[:2]) * .9, h * A_[1] / F, False)
+lamps = list(W.LAMPS)
+lampW = []; R, G, B = np.moveaxis(rgb, -1, 0); lum = rgb.max(-1)
 for x, y in lamps:
     hit, nrm = cast(tree, x, y)
     if hit is None: hit = P(x, y, 1.0); nrm = np.array([0, -1, 0])
     c = hit + nrm * .12; lampW.append([*c, x, y])
-    win.obox(c - [0, 0, .18], np.array([.16, 0, 0]), np.array([0, .16, 0]), .36, 'glass'); win.c[-6:] = [(1.0, .58, .20)] * 6
-print('windows', len(W.ALL), '+ auto lamps/windows', len(lamps), 'missed', miss)
+    win.lathe(c[1] / D0, [((HY - (c[2] + dz) / c[1] * F), c[0] / c[1] * F + CX - rr / c[1] * F, c[0] / c[1] * F + CX + rr / c[1] * F) for dz, rr in ((.24, .02), (.12, .13), (-.08, .15), (-.2, .05))], 'glass', 8)
+    win.c[-24:] = [(1.0, .58, .20)] * 24
+print('windows', len(taken), 'of', len(W.ALL) + len(W.GABLE), 'dropped', dropped)
 
 # ---- foliage: leaf clusters over every vegetated region ----------------------------------------------------------
 VEG = [ # polygon, clusters per 1000 px², size px, bulge

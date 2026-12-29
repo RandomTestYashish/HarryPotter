@@ -18,6 +18,10 @@ Then open the address Vite prints. For a production build, use `npm run build` a
 
 https://randomtestyashish.github.io/HarryPotter/ is served from the `gh-pages` branch, which holds only the built files (`npm run build -- --base ./`, contents of `dist/`). Settings → Pages must be set to **Deploy from a branch**, `gh-pages`, `/ (root)`. Pushing to `main` does not update it.
 
+## Interaction
+
+Moving the pointer trails gold sparkles and warms nearby windows. Dragging looks around, glides on release and drifts home. A click or tap sends a ring of light through the castle. It is all off when the visitor prefers reduced motion. See `src/scene/Interaction.js` and `src/scene/Sparkles.js`.
+
 ## How it works
 
 1. **Modelled in Blender.** `tools/blender/castle_parts.py` holds every tower, wall and roof as separate components, measured from the reference and un-projected through its solved camera. See `docs/REFERENCE_ANALYSIS.md`.
@@ -38,7 +42,7 @@ The sky in the first two views is the reference sky with the castle painted out 
 
 | Path | Contents |
 |---|---|
-| `src/scene/` | `CastleScene`, `CastleModel`, `Architecture`, `Environment`, `Landscape`, `Lighting`, `Atmosphere`, `Camera`, `Particles`, `Projection`, `Lake` |
+| `src/scene/` | `CastleScene`, `CastleModel`, `Architecture`, `Environment`, `Landscape`, `Lighting`, `Atmosphere`, `Camera`, `Particles`, `Projection`, `Lake`, `Interaction`, `Sparkles` |
 | `src/ui/` | Title, loader and the no-WebGL fallback |
 | `assets/models/` | `castle.blend` (editable source) and `castle.glb` (uncompressed export) |
 | `public/` | Compressed model and textures the site loads |

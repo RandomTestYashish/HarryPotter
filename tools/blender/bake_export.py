@@ -44,6 +44,8 @@ import cv2
 os.makedirs(f'{ROOT}/public/textures', exist_ok=True)
 for ob, res, un, fn in ((castle, RES, True, 'lightmap-castle'), (crag, RES, False, 'lightmap-crag')):
     a = bake(ob, res, un); a = cv2.GaussianBlur(a.astype(np.float32), (0, 0), 1.0 if SPP > 12 else 1.6)      # a mean filter: a median would lose energy on noisy bakes
+    pk = np.maximum(a.max(-1, keepdims=True), 1e-6); a = a * np.where(pk > 1, (1 + (pk - 1) / (1 + (pk - 1) / 1.6)) / pk, 1)                          # shoulder: lamps close to a wall must not burn out
+    pk = np.maximum(a.max(-1, keepdims=True), 1e-6); a = a * .6 * pk ** .45                                            # grade: deepen the unlit walls so the windows carry
     e = (np.clip(a / 8, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8)              # range 0..8, gamma 2.2
     cv2.imwrite(f'{ROOT}/public/textures/{fn}.webp', e[..., ::-1], [cv2.IMWRITE_WEBP_QUALITY, 90])
 bpy.ops.object.select_all(action='DESELECT')
