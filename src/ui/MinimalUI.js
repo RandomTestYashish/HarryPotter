@@ -1,8 +1,8 @@
-/** One small mark, a hairline loader, and a still-image fallback. Nothing competes with the castle. */
+/** The title, a hairline loader, and a still-image fallback. The title shrinks into the corner as the visitor scrolls. */
 export class MinimalUI {
   constructor(root, { hidden = false } = {}) {
     this.root = root;
-    root.innerHTML = `<div class="loader"><span></span></div>${hidden ? '' : '<div class="mark"><h1>The Castle</h1><i>on the crag, past midnight</i></div>'}`;
+    root.innerHTML = `<div class="loader"><span></span></div>${hidden ? '' : '<div class="mark"><h1>Harry Potter <span>and the Philosopher’s Stone</span></h1></div><p class="fan">Unofficial fan tribute</p>'}`;
     this.bar = root.querySelector('.loader span');
   }
   progress(p) { this.bar.style.transform = `scaleX(${p})`; }
@@ -16,7 +16,7 @@ export class MinimalUI {
   fail(message, poster) {
     document.body.classList.add('failed');
     document.body.style.backgroundImage = `url(${poster})`;
-    this.root.querySelector('.mark')?.remove(); this.hint?.remove();
+    this.root.querySelectorAll('.mark, .fan').forEach((e) => e.remove()); this.hint?.remove();
     const p = document.createElement('p'); p.className = 'note'; p.setAttribute('role', 'status'); p.textContent = message;
     this.root.append(p);
   }
