@@ -15,7 +15,7 @@ export class Sparkles extends Group {
       vertexShader: `attribute vec3 aRib; varying vec3 vR; ${screen} void main() { vR = aRib; gl_Position = place(position.xy); }`, // aRib: age 0..1, side -1..1, length along the path
       fragmentShader: /* glsl */`varying vec3 vR; uniform float uTime;
         float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
-        void main() { float a = vR.x, v = vR.y, s = vR.z * .026, open = smoothstep(.02, .55, a), burn = pow(1. - a, 1.5); // strands start as one thread and unwind
+        void main() { float a = vR.x, v = vR.y, s = vR.z * .026, open = smoothstep(.02, .55, a), burn = pow(1. - a, 1.25); // strands start as one thread and unwind
           float s1 = sin(s * 2.1 - uTime * 5.) * .62 * open, s2 = sin(s * 2.1 - uTime * 5. + 2.1) * .62 * open, s3 = sin(s * 2.1 - uTime * 5. + 4.2) * .62 * open, k = mix(5., 60., open);
           float thread = exp(-(v - s1) * (v - s1) * k) + .75 * exp(-(v - s2) * (v - s2) * k) + .55 * exp(-(v - s3) * (v - s3) * k), smoke = exp(-v * v * 3.4) * n(vec2(s * 5. - uTime * 2.4, v * 2.6 + uTime)) * .75;
           vec3 c = mix(vec3(1., .80, .46), vec3(1., .46, .10), smoothstep(0., .35, a)); c = mix(c, vec3(.70, .20, .03), smoothstep(.35, 1., a));
@@ -47,7 +47,7 @@ export class Sparkles extends Group {
     if (n > 2) for (let i = 0; i < RIBS; i++) { // rib 0 = tip
       const f = (1 - i / (RIBS - 1)) * (n - 1), j = Math.min(n - 2, Math.floor(f)), k = f - j, a = this.path[j], b = this.path[j + 1], o = this.path[Math.max(0, j - 2)], e = this.path[Math.min(n - 1, j + 3)];
       const old = Math.min(1, (this.clock - (a.t + (b.t - a.t) * k)) / LIFE), end = Math.max(0, i / (RIBS - 1) - .72) / .28, age = old + (1 - old) * end * end * (3 - 2 * end), s = a.s + (b.s - a.s) * k; let tx = e.x - o.x, ty = e.y - o.y; const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
-      const wide = .9 + 24 * age ** 1.15, sway = Math.sin(s * .021 - this.clock * 3.4) * 11 * age ** 1.4, x = a.x + (b.x - a.x) * k - ty * sway, y = a.y + (b.y - a.y) * k + tx * sway - 9 * age * age;
+      const wide = .9 + 30 * age ** .9, sway = Math.sin(s * .021 - this.clock * 3.4) * 11 * age ** 1.4, x = a.x + (b.x - a.x) * k - ty * sway, y = a.y + (b.y - a.y) * k + tx * sway - 9 * age * age;
       P.setXYZ(i * 2, x - ty * wide, y + tx * wide, 0); P.setXYZ(i * 2 + 1, x + ty * wide, y - tx * wide, 0); A.setXYZ(i * 2, age, -1, s); A.setXYZ(i * 2 + 1, age, 1, s); }
     P.needsUpdate = A.needsUpdate = true;
     const E = this.embers.geometry.attributes.position, L = this.embers.geometry.attributes.aLook, drag = Math.exp(-dt * 2.4);
