@@ -15,5 +15,5 @@ export class WeatherPicker {
     el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pick(b); });
     el.addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const all = [...el.children], i = all.indexOf(document.activeElement); pick(all[(i + d + all.length) % all.length], true); });
   }
-  mark(id) { for (const b of this.el.children) { const on = b.dataset.id === id; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; } }
+  mark(id) { for (const b of this.el.children) { const on = b.dataset.id === id; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; if (on) this.el.style.setProperty('--lit', [...this.el.children].indexOf(b)); } }
 }

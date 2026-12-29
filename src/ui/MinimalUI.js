@@ -1,14 +1,12 @@
-/** The title, a hairline loader, and a still-image fallback. The title shrinks into the corner as the visitor scrolls. */
+/** The credit line, the hint, and a still-image fallback. */
 export class MinimalUI {
   constructor(root, { hidden = false } = {}) {
     this.root = root;
-    root.innerHTML = `<div class="loader"><span></span></div>${hidden ? '' : '<div class="mark"><h1>Harry Potter</h1></div><p class="fan">Unofficial fan tribute</p>'}`;
-    this.bar = root.querySelector('.loader span');
+    root.innerHTML = hidden ? '' : '<h1 class="sr">The castle at midnight, an unofficial Harry Potter fan tribute</h1><p class="fan">Unofficial fan tribute</p>';
   }
-  progress(p) { this.bar.style.transform = `scaleX(${p})`; }
   ready() { document.body.classList.add('ready'); }
   showHint() {
-    if (!this.root.querySelector('.mark')) return;
+    if (!this.root.querySelector('.fan')) return;
     this.hint = document.createElement('p'); this.hint.className = 'hint'; this.hint.textContent = 'Scroll down to the lake. Drag to look around.';
     this.root.append(this.hint);
   }
@@ -16,7 +14,7 @@ export class MinimalUI {
   fail(message, poster) {
     document.body.classList.add('failed');
     document.body.style.backgroundImage = `url(${poster})`;
-    this.root.querySelectorAll('.mark, .fan, .weather').forEach((e) => e.remove()); this.hint?.remove();
+    this.root.querySelectorAll('.fan, .weather').forEach((e) => e.remove()); this.hint?.remove();
     const p = document.createElement('p'); p.className = 'note'; p.setAttribute('role', 'status'); p.textContent = message;
     this.root.append(p);
   }

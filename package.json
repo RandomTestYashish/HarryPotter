@@ -25,7 +25,6 @@
   },
   "homepage": "https://github.com/RandomTestYashish/HarryPotter#readme",
   "dependencies": {
-    "@fontsource/almendra": "^6.0.0",
     "three": "^0.188.0"
   },
   "devDependencies": {

@@ -34,6 +34,7 @@ export class CastleCamera extends PerspectiveCamera {
   _blend() {
     const p = this.travel ?? 0, a = this.hero, b = this.lake, k = b.x1 - b.x0, j = a.x1 - a.x0, w = j * (k / j) ** p, q = Math.abs(k - j) < 1 ? p : (w - j) / (k - j), m = (c) => a[c] + (b[c] - a[c]) * q;
     this.window = { x0: m('x0'), x1: m('x1'), y0: m('y0'), y1: m('y1') };
+    const r = this.arrive ?? 1; if (r < 1) { const z = .34 * (1 - r) ** 3, v = this.window, fx = 860, fy = 330; v.x0 += (fx - v.x0) * z; v.x1 += (fx - v.x1) * z; v.y0 += (fy - v.y0) * z; v.y1 += (fy - v.y1) * z; }
   }
   setTravel(p) { this.travel = p; if (this.hero) this._blend(); }
   grab() { Object.assign(this.look, { held: true, vx: 0, vy: 0 }); }
@@ -49,6 +50,7 @@ export class CastleCamera extends PerspectiveCamera {
   }
   setHome() { this._apply(0, 0, 0); }
   update(t, dt, motion) {
+    if ((this.arrive ?? 1) < 1 && !this.held) { this.arrive = Math.min(1, this.arrive + dt / 3.4); this._blend(); }
     this._glide(dt); const s = this.smooth ??= { x: 0, y: 0 }, q = 1 - Math.exp(-dt * 11); s.x += (this.look.x - s.x) * q; s.y += (this.look.y - s.y) * q;
     const k = 1 - Math.exp(-dt * 1.6); this.eased.x += (this.pointer.x - this.eased.x) * k; this.eased.y += (this.pointer.y - this.eased.y) * k;
     const ramp = motion * Math.min(1, t / 14) ** 2 * (3 - 2 * Math.min(1, t / 14));

@@ -31,15 +31,15 @@ export class CastleScene {
       const t = await tl.loadAsync(`${BASE}textures/${n}.webp`); t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace; t.flipY = flip; t.channel = channel; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = aniso;
       if (repeat) t.wrapS = t.wrapT = RepeatWrapping; return t; };
     const files = new FileLoader(mgr), bin = new FileLoader(mgr).setResponseType('arraybuffer');
-    const [gltf, json, foliage, plate, mask, sky, stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag, lake, boats] = await Promise.all([
+    const [gltf, json, foliage, plate, mask, sky, stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag, lake, boats, reflections] = await Promise.all([
       new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASE}models/castle.glb`), files.loadAsync(`${BASE}models/scene.json`), bin.loadAsync(`${BASE}models/foliage.bin`), tex('plate'), tex('lightmask', { srgb: false }), tex('sky'),
       tex('stone_albedo', { repeat: true }), tex('stone_normal', { repeat: true, srgb: false }), tex('slate_albedo', { repeat: true }), tex('slate_normal', { repeat: true, srgb: false }),
-      tex('rock_albedo', { repeat: true, channel: 1 }), tex('rock_normal', { repeat: true, srgb: false, channel: 1 }), tex('lightmap-castle', { channel: 1, flip: false }), tex('lightmap-crag', { channel: 1, flip: false }), tex('lake'), tex('boats')]);
+      tex('rock_albedo', { repeat: true, channel: 1 }), tex('rock_normal', { repeat: true, srgb: false, channel: 1 }), tex('lightmap-castle', { channel: 1, flip: false }), tex('lightmap-crag', { channel: 1, flip: false }), tex('lake'), tex('boats'), tex('reflections')]);
     rock.repeat.set(16, 3.6); rockN.repeat.set(16, 3.6);
     shared.uPlate.value = plateWrap(plate); shared.uMask.value = plateWrap(mask); shared.uLake.value = plateWrap(lake); shared.uProjection.value = this.look === 'model' ? 0 : 1;
     const data = JSON.parse(json);
     this.castle = CastleModel(gltf, { stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag });
-    this.env = Environment({ sky, boats, foliage, data, density: this.small ? .7 : 1 });
+    this.env = Environment({ sky, boats, reflections, foliage, data, density: this.small ? .7 : 1 });
     this.sparkles = new Sparkles(); this.weather = new Weather(this.small); this.weather.set(this.firstWeather, true); this.scene.add(this.weather, Lighting(), this.castle, this.env, this.sparkles);
     if (this.look === 'clay') { const { clay } = await import('./clay.js'); clay(this); }
     const rt = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
@@ -51,12 +51,16 @@ export class CastleScene {
     if (this.motion) this.interaction = new Interaction(this.canvas, this.camera, this.sparkles, this.onFirstUse);
     this.render(0); return this;
   }
+  /** Arrival must be set before the first visible frame. */
+  hold() { if (this.motion) { this.camera.arrive = 0; this.camera.held = true; this.render(0); } }
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.dpr); this.composer.setSize(w, h);
     this.sparkles.resize(w, h, this.dpr); this.weather.resize(w, h, this.dpr); this.camera.frame(w / h); this.camera.updateProjectionMatrix();
     this.viewH = h; if (!this.motion) this.render(0);
   }
+  /** Arrival: the view settles back from close range while light runs through the windows. */
+  land() { if (!this.motion) return; this.camera.arrive = 0; this.camera.held = false; this.interaction?.welcome(); }
   setWeather(id) { this.weather.set(id, !this.motion); if (!this.motion) this.render(0); }
   /** How far down the page the visitor is, eased at both ends. */
   scrolled() { const m = document.documentElement.scrollHeight - innerHeight, p = m > 0 ? Math.min(1, Math.max(0, scrollY / m)) : 0; return p * p * (3 - 2 * p); }
@@ -64,7 +68,7 @@ export class CastleScene {
     this.time += dt; shared.uTime.value = this.time; const a = this.motion * Math.min(1, this.time / 5); shared.uAlive.value = a; shared.uWind.value = a;
     const goal = this.scrolled(), gap = goal - this.travel; this.travel = this.motion ? this.travel + gap * (1 - Math.exp(-dt * 4.5)) : goal; if (Math.abs(gap) < 2e-4) this.travel = goal;
     this.camera.setTravel(this.travel); shared.uTravel.value = this.travel; const win = this.camera.window; this.env.lake.visible = win.y1 > 1000; this.env.flies.material.uniforms.uScale.value = this.viewH * this.dpr / (win.y1 - win.y0);
-    document.documentElement.style.setProperty('--travel', this.travel.toFixed(3)); this.interaction?.update(dt); this.sparkles.update(dt); this.weather.update(dt, this.time, this.travel, a); if (this.bloom) this.bloom.strength = this.baseBloom + this.weather.now.bloom; this.camera.update(this.time, dt, this.motion); this.env.lake.userData.update(this.time, a); this.composer.render(dt);
+    document.documentElement.style.setProperty('--travel', this.travel.toFixed(3)); this.interaction?.update(dt); this.sparkles.update(dt); this.weather.update(dt, this.time, this.travel, a); if (this.bloom) this.bloom.strength = this.baseBloom + this.weather.now.bloom; this.camera.update(this.time, dt, this.motion); this.env.lake.userData.update(this.time, a, this.travel); this.composer.render(dt);
   }
   start() {
     if (!this.motion) return this.render(0); this.clock.update(); let slow = 0, frames = 0;

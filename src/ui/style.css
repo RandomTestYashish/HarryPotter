@@ -1,15 +1,11 @@
-@import "@fontsource/almendra/latin-700.css";
 * { box-sizing: border-box; margin: 0; }
-html { background: #04101d; overflow-x: hidden; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: #8a5a24 #04101d; }
+html { background: #04101d; overflow-x: hidden; overscroll-behavior: none; cursor: default; scrollbar-width: thin; scrollbar-color: #8a5a24 #04101d; }
 body { background: #04101d; }
 .track { height: 340vh; } /* the scroll distance from the castle down to the lake */
 .failed .track { height: 0; }
-#scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; opacity: 0; transition: opacity 1.8s ease; touch-action: pan-y; }
+#scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; opacity: 0; transition: opacity .3s ease; touch-action: pan-y; }
 .ready #scene { opacity: 1; }
 #ui { position: fixed; inset: 0; pointer-events: none; color: #d9c7a0; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
-.loader { position: absolute; left: 50%; top: 50%; width: 132px; height: 1px; margin-left: -66px; background: #ffffff1c; transition: opacity .8s; }
-.loader span { display: block; height: 100%; background: #e2a24a; transform-origin: left; transform: scaleX(0); transition: transform .4s; }
-.ready .loader, .failed .loader { opacity: 0; }
 .failed { background: #04101d center / cover no-repeat; }
 .failed #scene { display: none; }
 .note { position: absolute; bottom: max(26px, env(safe-area-inset-bottom)); left: 24px; right: 24px; text-align: center; font-size: 14px; color: #c9cfd6; }
@@ -17,27 +13,34 @@ body { background: #04101d; }
 .hint.gone { animation: none; opacity: 0; }
 @keyframes hint { from { opacity: 0; } to { opacity: .8; } }
 
-/* Title: centred in the open sky, shrinks to the top with the scroll (--travel: 0..1) */
-.mark { --size: 11.4vw; position: absolute; top: 3.4vw; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity 2.4s ease 1.2s;
-  transform: translateY(calc(min(1, var(--travel, 0) * 1.5) * -2.6vw)) scale(calc(1 - .68 * min(1, var(--travel, 0) * 1.5))); transform-origin: 50% 0; will-change: transform; }
-.ready .mark { opacity: 1; }
-.mark h1 { display: inline-block; font: 700 var(--size)/1 Almendra, "Iowan Old Style", Palatino, serif; white-space: nowrap; background: linear-gradient(#ffe9b8, #f2b85c 48%, #d2822f 82%, #e9a94e); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 2px #0008) drop-shadow(0 0 22px #e08a2a38); padding: 0 .06em .1em; }
 .fan { position: absolute; left: 18px; bottom: max(14px, env(safe-area-inset-bottom)); font-size: 13px; color: #a9b4be; text-shadow: 0 1px 6px #000; opacity: 0; transition: opacity 2s 2s; }
 .ready .fan { opacity: .75; }
 
-/* Floating weather switch */
-.weather { position: absolute; right: max(18px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: grid; gap: 4px; padding: 6px; border-radius: 30px; background: #06131fb3; box-shadow: 0 0 0 1px #e9a94e33, 0 10px 34px #0009; backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); pointer-events: auto; animation: float 7s ease-in-out infinite; }
-.weather button { font: inherit; position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #b9c2ca; cursor: pointer; display: grid; place-items: center; transition: background .3s, color .3s; }
-.weather svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.weather button:hover { color: #ffe0a3; } .weather button[aria-checked=true] { background: #e9a94e; color: #1a0f03; } .weather button:focus-visible { outline: 2px solid #ffe0a3; outline-offset: 2px; }
-.weather span { position: absolute; right: 56px; white-space: nowrap; font-size: 14px; font-family: inherit; color: #f0dcb4; text-shadow: 0 1px 6px #000, 0 0 2px #000; opacity: 0; transform: translateX(6px); transition: .25s; pointer-events: none; }
+/* Weather switch: clear glass, as on macOS and iOS */
+.weather { --lit: 0; position: absolute; right: max(18px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: grid; gap: 4px; padding: 6px; border-radius: 30px; pointer-events: auto; isolation: isolate; animation: float 7s ease-in-out infinite;
+  background: linear-gradient(160deg, #ffffff30, #ffffff12 45%, #ffffff1f); -webkit-backdrop-filter: blur(20px) saturate(1.8) brightness(1.12); backdrop-filter: blur(20px) saturate(1.8) brightness(1.12);
+  box-shadow: inset 0 0 0 .5px #ffffff59, inset 0 1px 1px #ffffff73, inset 0 -1px 1px #ffffff26, 0 12px 36px #0007, 0 1px 3px #0005; }
+.weather::before { content: ""; position: absolute; z-index: -1; left: 6px; top: 6px; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(#ffffff66, #ffffff38); box-shadow: inset 0 0 0 .5px #ffffff80, inset 0 1px 1px #ffffffa6, 0 3px 10px #0005; transform: translateY(calc(var(--lit) * 48px)); transition: transform .5s cubic-bezier(.3, 1.35, .5, 1); }
+.weather button { font: inherit; position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #ffffffd1; cursor: default; display: grid; place-items: center; transition: color .3s; }
+.weather svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #0006); }
+.weather button:hover, .weather button[aria-checked=true] { color: #fff; } .weather button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.weather span { position: absolute; right: 58px; padding: 5px 12px; border-radius: 14px; white-space: nowrap; font: 500 13px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, sans-serif; color: #fff; background: #ffffff24; -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); box-shadow: inset 0 0 0 .5px #ffffff4d, 0 4px 14px #0005; opacity: 0; transform: translateX(6px); transition: .25s; pointer-events: none; }
 .weather button:hover span, .weather button:focus-visible span { opacity: 1; transform: none; }
 @keyframes float { 50% { translate: 0 -7px; } }
-@media (min-aspect-ratio: 19/10) { .mark { --size: min(9.4vw, 22vh); top: 5vh; } }
 @media (max-aspect-ratio: 6/5) {
-  .mark { --size: 16.5vw; top: max(48px, env(safe-area-inset-top)); transform: scale(calc(1 - .42 * min(1, var(--travel, 0) * 1.5))); }
   .weather { top: auto; right: auto; left: 50%; bottom: max(38px, calc(env(safe-area-inset-bottom) + 30px)); transform: translateX(-50%); grid-auto-flow: column; gap: 2px; }
-  .weather span { right: auto; left: 50%; bottom: 54px; transform: translateX(-50%); } .weather button:hover span, .weather button:focus-visible span { transform: translateX(-50%); }
-  .hint { bottom: 126px; } .fan { left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); text-align: center; }
+  .weather span { right: auto; left: 50%; bottom: 58px; transform: translateX(-50%); } .weather button:hover span, .weather button:focus-visible span { transform: translateX(-50%); }
+  .weather::before { transform: translateX(calc(var(--lit) * 46px)); } .hint { bottom: 138px; } .fan { left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); text-align: center; }
 }
-@media (prefers-reduced-motion: reduce) { #scene, .mark, .fan { transition: none; } .weather { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #scene, .fan { transition: none; } .weather { animation: none; } }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Opening: the bolt */
+.intro { position: fixed; inset: 0; z-index: 10; cursor: default; }
+.intro svg { width: 100%; height: 100%; display: block; overflow: hidden; }
+.intro .veil { fill: #030a14; }
+.intro .edge { fill: none; stroke: url(#bolt); stroke-width: 1.5; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.intro .halo { fill: none; stroke: #f0a040; stroke-width: 7; stroke-linejoin: round; opacity: 0; filter: blur(3px); transition: opacity .45s; }
+.intro .heart { fill: #030a14; transition: fill .42s ease-in, opacity .5s ease-out; }
+.intro.charged .halo { opacity: .6; } .intro.charged .heart { fill: #ffe3a0; } .intro.open .heart { opacity: 0; } .intro.open { pointer-events: none; }

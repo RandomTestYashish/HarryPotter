@@ -5,24 +5,25 @@ export class Interaction {
   constructor(canvas, camera, sparkles, onFirstUse = () => {}) {
     this.camera = camera; this.sparkles = sparkles; this.canvas = canvas; this.active = null; this.glow = 0; this.idle = 9; this.wave = 9; this.used = false; this.onFirstUse = onFirstUse;
     const at = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; };
-    canvas.style.cursor = 'grab';
     canvas.addEventListener('pointerdown', (e) => {
       if (this.active !== null || e.button > 0) return; const p = at(e); this.active = e.pointerId; this.from = this.prev = p; this.moved = 0; this.stamp = e.timeStamp;
-      camera.grab(); canvas.setPointerCapture?.(e.pointerId); canvas.style.cursor = 'grabbing'; if (e.pointerType !== 'mouse') sparkles.lift(); sparkles.trail(p.x, p.y);
+      camera.grab(); canvas.setPointerCapture?.(e.pointerId); if (e.pointerType !== 'mouse') sparkles.lift(); sparkles.trail(p.x, p.y);
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (this.active !== null && e.pointerId !== this.active) return; const p = at(e); this._light(p); sparkles.trail(p.x, p.y, this.active !== null ? 1.5 : .8);
+      if (this.active !== null && e.pointerId !== this.active) return; const p = at(e); this._light(p); sparkles.trail(p.x, p.y);
       if (this.active === null) { camera.pointer.x = p.x / p.w * 2 - 1; camera.pointer.y = p.y / p.h * 2 - 1; return; }
       const dx = p.x - this.prev.x, dy = p.y - this.prev.y, s = 1 / Math.min(p.w, 1400); this.prev = p; this.moved += Math.hypot(dx, dy);
       camera.pull(-dx * s * 13, dy * s * 7, Math.max(.004, (e.timeStamp - this.stamp) / 1000)); this.stamp = e.timeStamp; if (this.moved > 24) this._first();
     });
     const end = (e, click) => {
-      if (e.pointerId !== this.active) return; this.active = null; camera.release((e.timeStamp - this.stamp) / 1000); canvas.style.cursor = 'grab'; const p = at(e);
+      if (e.pointerId !== this.active) return; this.active = null; camera.release((e.timeStamp - this.stamp) / 1000); const p = at(e);
       if (click && this.moved < 8) { this._light(p); shared.uWave.value.set(this.px, this.py, 0, 1); this.wave = 0; sparkles.burst(p.x, p.y); this._first(); }
       if (e.pointerType !== 'mouse') { sparkles.lift(); this.idle = 1; }
     };
     canvas.addEventListener('pointerup', (e) => end(e, true)); canvas.addEventListener('pointercancel', (e) => end(e, false)); canvas.addEventListener('pointerleave', () => { if (this.active === null) { sparkles.lift(); this.idle = 1; } });
   }
+  /** The bolt lands: a ring of light and a scatter of embers from the keep. */
+  welcome() { shared.uWave.value.set(880, 330, 0, 1); this.wave = 0; this.sparkles.burst(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, 1.8); }
   _first() { if (!this.used) { this.used = true; this.onFirstUse(); } }
   _light(p) { const w = this.camera.window; const k = (180 + this.camera.position.z) / 180; this.px = 836 + (w.x0 + p.x / p.w * (w.x1 - w.x0) - 836) * k; this.py = 660 + (w.y0 + p.y / p.h * (w.y1 - w.y0) - 660) * k; this.idle = 0; }
   update(dt) {
