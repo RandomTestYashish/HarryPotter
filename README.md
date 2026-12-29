@@ -16,7 +16,7 @@ Then open the address Vite prints. For a production build, use `npm run build` a
 
 ## Live site
 
-Every push to `main` deploys to https://randomtestyashish.github.io/HarryPotter/ through `.github/workflows/pages.yml`. This needs Settings → Pages → Source set to **GitHub Actions**, and `main` as the default branch.
+https://randomtestyashish.github.io/HarryPotter/ is served from the `gh-pages` branch, which holds only the built files (`npm run build -- --base ./`, contents of `dist/`). Settings → Pages must be set to **Deploy from a branch**, `gh-pages`, `/ (root)`. Pushing to `main` does not update it.
 
 ## How it works
 
