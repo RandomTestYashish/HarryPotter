@@ -1,6 +1,6 @@
 import { DepthTexture, FloatType, MirroredRepeatWrapping, WebGLRenderTarget, NearestFilter, Vector2, Vector3, Vector4 } from 'three';
 import { PHOTO } from './Camera.js';
-import { sky, weatherGLSL } from './Weather.js';
+import { LEVEL, openGLSL, sky, weatherGLSL } from './Weather.js';
 
 /**
  * Camera projection ("matte projection"): the reference plate is cast from the solved camera onto the real geometry
@@ -17,6 +17,7 @@ export const shared = {
 export const projectionGLSL = /* glsl */`
   uniform sampler2D uPlate, uMask, uDepth, uLake; uniform float uTravel, uProjection, uTime, uAlive, uDepthReady; uniform vec2 uNearFar; uniform vec3 uTouch; uniform vec4 uWave;
   ${weatherGLSL}
+  ${openGLSL} uniform float uMirror;
   vec2 photoPixel(vec3 p) { return vec2(p.x, -p.y) / -p.z * ${PHOTO.focal.toFixed(1)} + vec2(${PHOTO.cx.toFixed(1)}, ${PHOTO.horizon.toFixed(1)}); }
   float flicker(float phase) {
     float s = phase * 91.7; float slow = sin(uTime * (.35 + phase * .5) + s) * .5 + sin(uTime * (1.3 + phase) + s * 2.3) * .3 + sin(uTime * 5.1 + s * 3.7) * .12;
@@ -28,7 +29,12 @@ export const projectionGLSL = /* glsl */`
   }
   vec3 castHero(vec3 restPos, vec3 model);
   vec3 castScene(vec3 restPos, vec3 model);
-  vec3 castPlate(vec3 restPos, vec3 model) { vec3 n = cross(dFdx(restPos), dFdy(restPos)); return weather(castScene(restPos, model), restPos, n.y / max(length(n), 1e-6)); }
+  vec3 castPlate(vec3 restPos, vec3 model) {
+    if (uMirror > .5 && restPos.y < ${LEVEL.toFixed(1)}) discard; vec3 n = cross(dFdx(restPos), dFdy(restPos)); n /= max(length(n), 1e-7); if (dot(n, restPos - uEye) > 0.) n = -n; /*leaf*/
+    vec3 c = castScene(restPos, model); if (uFog + uSnow + uWet + uFlash + uAurora < .002) return c;
+    vec2 px = photoPixel(restPos), uv = clamp(vec2(px.x / ${PHOTO.width}., 1. - px.y / ${PHOTO.height}.), .01, .99), away = max(max(-px, px - vec2(${PHOTO.width}., ${PHOTO.height}.)), 0.);
+    vec3 glow = mix(c * .5, textureLod(uPlate, uv, 5.).rgb, uProjection) * smoothstep(120., 0., max(away.x, away.y)); return weather(c, restPos, n, glow, openSky(restPos + n * .7 + vec3(0., .25, 0.)));
+  }
   vec3 castScene(vec3 restPos, vec3 model) { // Reference 1 above, the far bank of Reference 2 from the foot of the trees down
     if (uProjection < .001) return model; vec3 c = castHero(restPos, model); vec2 px = photoPixel(restPos); float foot = mix(941., 872., min(1., uTravel * 2.)), bank = smoothstep(foot, foot + 93., px.y);
     return bank > 0. ? mix(c, texture2D(uLake, vec2((px.x + 900.) / 3500., 1. - (px.y - 850.) / 950.)).rgb, bank * uProjection) : c;
@@ -48,11 +54,11 @@ export const projectionGLSL = /* glsl */`
   }`;
 
 /** Adds the projection stage to a built-in material. plainWhenHidden: use only the material's own colour where the photo cannot see. */
-export function castOnto(material, { plainWhenHidden = false } = {}) {
+export function castOnto(material, { plainWhenHidden = false, dull = 1 } = {}) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = (modelMatrix * vec4(position, 1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest;\n${plainWhenHidden ? projectionGLSL.replace('rgb, .8)', 'rgb, 0.)') : projectionGLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest;\n${(plainWhenHidden ? projectionGLSL.replace('rgb, .8)', 'rgb, 0.)') : projectionGLSL).replace('/*leaf*/', `dull = ${dull.toFixed(2)};`)}`)
       .replace('#include <opaque_fragment>', 'outgoingLight = castPlate(vRest, outgoingLight);\n#include <opaque_fragment>');
   };
   return material;

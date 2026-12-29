@@ -14,7 +14,7 @@ export function CastleModel(gltf, tex) {
   root.userData = { triangles, mats };
   return root;
 }
-export const hillMaterial = () => { const m = castOnto(new MeshBasicMaterial({ color: new Color(.0012, .0034, .0052), side: DoubleSide }), { plainWhenHidden: true }), cast = m.onBeforeCompile;
+export const hillMaterial = () => { const m = castOnto(new MeshBasicMaterial({ color: new Color(.0012, .0034, .0052), side: DoubleSide }), { plainWhenHidden: true, dull: .12 }), cast = m.onBeforeCompile;
   m.onBeforeCompile = (s) => { cast(s); s.fragmentShader = s.fragmentShader.replace('void main() {', `void main() { // past the photo's edges the wooded skyline falls away unevenly
     { vec2 e = photoPixel(vRest); float o = max(-e.x, e.x - 1672.), t = e.x * .021; if (o > 0.) {
       float trees = 7. * sin(t) + 5. * sin(t * 2.7 + 1.) + 3.5 * sin(t * 6.1) + 2.2 * abs(sin(t * 17.)) + 1.6 * abs(sin(t * 31. + 2.));

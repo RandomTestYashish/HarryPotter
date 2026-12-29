@@ -20,9 +20,9 @@ https://randomtestyashish.github.io/HarryPotter/ is served from the `gh-pages` b
 
 ## Interaction
 
-Scrolling pulls the view back from Reference 1 to the lake of Reference 2. Its water, far bank and boats are cut from that photo by `tools/textures/make_lake.py` and stand on a real water plane (`src/scene/Lake.js`). The boats were sharpened four times over with Real-ESRGAN (`tools/textures/upscale_boats.py`) and row in from the far mist, more of them the further you scroll.
+Scrolling pulls the view back from Reference 1 to the lake of Reference 2. The boats are real models with clinker planking, cloaked passengers and iron lanterns, built and lantern-lit in Blender (`tools/blender/build_boats.py`, source in `assets/models/boats.blend`). They row in from the far mist, more of them the further you scroll. The water renders the whole scene a second time in its mirror, then breaks it up with waves, wakes and raindrops (`src/scene/Lake.js`).
 
-A floating switch changes the weather: clear, mist, rain, thunderstorm, snow or aurora. The choice is remembered, and `?weather=snow` links to one directly. Moods live in `src/scene/Weather.js`.
+A floating switch changes the weather: clear, mist, rain, thunderstorm, snow or aurora. The choice is remembered, and `?weather=snow` links to one directly. Weather acts on the scene itself: a height map taken from above decides where rain and snow can land, wet stone picks up the window light, lightning comes from a real direction, and it all shows in the water. Moods live in `src/scene/Weather.js`.
 
 The page opens on a jagged bolt that is drawn as the scene loads and tears open onto the castle (`src/ui/Intro.js`; add `?nointro` to skip it). Moving the pointer draws a spell that is thin at the tip and wide at the tail, and warms nearby windows. Dragging looks around, glides on release and drifts home. A click or tap sends a ring of light through the castle. It is all off when the visitor prefers reduced motion. See `src/scene/Interaction.js` and `src/scene/Sparkles.js`.
 

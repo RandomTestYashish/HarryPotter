@@ -1,4 +1,4 @@
-"""Cut the lake, the far bank and the lantern boats out of Reference 2 for the scrolled view.
+"""Take the misty far bank of Reference 2, with its boats painted out, for the scrolled view.
    Photo-space mapping (Reference 1 pixels): x = 1.591 * x2 + 7.7,  y = 1.591 * y2 - 880"""
 import cv2, numpy as np, os
 from scipy import ndimage as ndi
@@ -12,21 +12,6 @@ BOATS = dict(
     d=[(555, 1228), (555, 1198), (568, 1176), (581, 1177), (595, 1204), (601, 1194), (606, 1174), (624, 1171), (646, 1198), (650, 1186), (660, 1164), (667, 1145), (685, 1135), (701, 1147), (705, 1166), (715, 1168), (718, 1145), (735, 1135), (753, 1144), (762, 1164), (776, 1178), (779, 1162), (800, 1157), (815, 1174), (823, 1194), (834, 1191), (849, 1213), (850, 1231), (874, 1233), (881, 1250), (870, 1260), (864, 1280), (700, 1281), (598, 1268), (586, 1236)])
 mask = np.zeros((H, W), np.uint8)
 for p in BOATS.values(): cv2.fillPoly(mask, [np.array(p, np.int32)], 255, cv2.LINE_AA)
-# boats: cut from the 4x upscale (reference-2-boats-4x.png, rows 1110..1310), packed one above the other
-big = cv2.imread(f'{ROOT}/assets/references/reference-2-boats-4x.png').astype(np.float32)
-CUT = dict(   # outlines in 4x pixels: offset, then hull with passengers, then loose lanterns
-    d=((2180, 60), [[(168, 395), (180, 360), (232, 330), (245, 265), (262, 240), (262, 210), (290, 204), (370, 285), (430, 360), (430, 290), (440, 220), (480, 180), (500, 150), (500, 85), (530, 62), (575, 60), (604, 90), (602, 150), (640, 175), (662, 215), (690, 205), (700, 190), (688, 165), (690, 145), (712, 140), (715, 90), (745, 62), (790, 62), (818, 90), (828, 140), (852, 170), (850, 185), (890, 215), (915, 265), (935, 240), (945, 180), (980, 155), (1008, 135), (1058, 165), (1066, 235), (1090, 265), (1115, 330), (1128, 340), (1135, 305), (1150, 290), (1170, 320), (1175, 375), (1195, 400), (1198, 440), (1295, 450), (1312, 490), (1290, 505), (1262, 595), (900, 600), (600, 600), (590, 572), (430, 560), (330, 585), (250, 575), (215, 530), (192, 440), (168, 405)],
-                    [(70, 395), (68, 330), (95, 275), (108, 240), (112, 215), (125, 228), (150, 265), (180, 320), (198, 350), (180, 365), (150, 330), (148, 390), (120, 398)]]),
-    c=((460, -400), [[(396, 920), (415, 895), (440, 875), (468, 870), (468, 820), (490, 770), (486, 740), (500, 720), (540, 716), (562, 735), (560, 780), (600, 810), (650, 780), (648, 745), (668, 718), (700, 716), (722, 740), (740, 740), (770, 750), (782, 790), (805, 825), (812, 860), (815, 905), (910, 905), (912, 925), (890, 1005), (886, 1025), (470, 1025), (410, 1005), (400, 940)],
-                     [(812, 907), (808, 870), (830, 835), (835, 812), (842, 838), (862, 868), (857, 907)], [(878, 907), (874, 872), (896, 840), (900, 795), (908, 840), (930, 870), (930, 902), (915, 907)]]),
-    b=((460, -400), [[(105, 935), (110, 905), (130, 895), (135, 850), (165, 785), (205, 755), (212, 715), (245, 698), (280, 715), (285, 740), (310, 738), (320, 760), (352, 775), (358, 820), (378, 850), (410, 890), (412, 905), (395, 915), (400, 960), (398, 998), (130, 998), (115, 980)], [(68, 916), (66, 885), (78, 865), (80, 830), (86, 865), (102, 888), (112, 905), (112, 916)]]))
-atlas = np.zeros((1200, 1280, 4), np.float32); y = 0; info = {}
-for n, ((ox, oy), polys) in CUT.items():
-    a = np.zeros(big.shape[:2], np.uint8)
-    for p in polys: cv2.fillPoly(a, [np.array([(px + ox, py + oy) for px, py in p], np.int32)], 255, cv2.LINE_AA)
-    a = np.clip((cv2.GaussianBlur(a, (0, 0), 2.6).astype(np.float32) - 40) * 1.22, 0, 255); ys, xs = np.where(a > 0); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-    atlas[y:y + y1 - y0, :x1 - x0] = np.dstack([big, a])[y0:y1, x0:x1]; info[n] = dict(at=[0, int(y)], size=[int(x1 - x0), int(y1 - y0)], x=x0 / 4, y=y0 / 4 + 1110); y += y1 - y0 + 8
-cv2.imwrite(f'{OUT}/boats.webp', np.clip(atlas, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 93])
 # water and bank with the boats painted out (row by row, so ripples and mist keep their horizontal grain)
 hole = cv2.dilate(mask, np.ones((9, 9))) > 60; clean = ref.copy()
 for y in range(1125, 1290):
@@ -58,13 +43,7 @@ for row in range(1236, H, 26):                                      # scattered,
         t_ = detail[sr:sr + ph, sc:sc + pw][:, ::int(rng.choice([-1, 1]))]; w_ = np.outer(np.hanning(ph + 2)[1:-1], np.hanning(pw + 2)[1:-1])[..., None]; a_, b_ = max(0, c0), min(NW, c0 + pw)
         if b_ > a_: acc[r0_:r0_ + ph, a_:b_] += (t_ * w_)[:, a_ - c0:b_ - c0]; wt[r0_:r0_ + ph, a_:b_] += (w_ ** 2)[:, a_ - c0:b_ - c0]
 calmw = np.where(np.arange(H)[:, None, None] < 1240, side(NW), 0); calmw = calmw * 0 + tone + acc / np.sqrt(np.maximum(wt, 1e-3)) * 1.15 + cv2.GaussianBlur(rng.normal(size=(H, NW)).astype(np.float32), (0, 0), 1)[..., None] * 2; k = np.clip((np.arange(H) - 1140) / 70, 0, 1)[:, None, None]; wide = wide * (1 - k) + calmw * k
-# lantern reflections as light alone, to be laid under each moving boat (rows 1256..1660)
-ROWS = (1256, 1660); base = np.median(ref[ROWS[0]:ROWS[1], 395:548], 1, keepdims=True) * 1.35 + 4; light = np.clip(ref[ROWS[0]:ROWS[1]] - base, 0, 255); light *= np.clip((light[..., 2:3] - 14) / 40, 0, 1)
-sheet = np.zeros((ROWS[1] - ROWS[0], 1024, 3), np.float32); refl = {}; cx_ = 0
-for n, (a, b) in dict(d=(548, 884), c=(300, 374), b=(122, 232)).items():
-    f = np.clip(np.minimum(np.arange(b - a), np.arange(b - a)[::-1]) / 9, 0, 1)[None, :, None]; sheet[:, cx_:cx_ + b - a] = light[:, a:b] * f; refl[n] = [cx_, a, b]; cx_ += b - a + 6
-cv2.imwrite(f'{OUT}/reflections.webp', np.clip(sheet[:, :cx_], 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 90]); print(info, refl, cx_)
 ys, xs = np.mgrid[Y0:Y1, X0:X1].astype(np.float32); u, v = (xs - OX) / K - ox, (ys - OY) / K
 out = cv2.remap(wide, u, v, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
 cv2.imwrite(f'{OUT}/lake.webp', np.clip(out, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 90])
-print({n: os.path.getsize(f'{OUT}/{n}.webp') // 1024 for n in ('lake', 'boats', 'reflections')}); cv2.imwrite(f'{ROOT}/qa/work/lake.png', np.clip(out, 0, 255).astype(np.uint8))
+print({n: os.path.getsize(f'{OUT}/{n}.webp') // 1024 for n in ('lake',)}); cv2.imwrite(f'{ROOT}/qa/work/lake.png', np.clip(out, 0, 255).astype(np.uint8))

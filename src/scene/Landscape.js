@@ -21,6 +21,6 @@ export function Vegetation(buffer, leaf, density = 1) {
         w += uWind * gust * aPlace.w * vec3(.10, .035, .03) * (1. + uGale * 1.6);
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
       }`,
-    fragmentShader: /* glsl */`varying vec3 vRest, vTint; ${projectionGLSL.replace('n.y / max(length(n), 1e-6)', '.27 + .10 * n.y / max(length(n), 1e-6)')} void main() { gl_FragColor = vec4(castPlate(vRest, vTint), 1.); }` });
+    fragmentShader: /* glsl */`varying vec3 vRest, vTint; ${projectionGLSL.replace('/*leaf*/', 'n = normalize(n * .45 + vec3(0., .75, .25)); dull = .22;')} void main() { gl_FragColor = vec4(castPlate(vRest, vTint), 1.); }` });
   const mesh = new Mesh(g, m); mesh.name = 'Vegetation'; mesh.frustumCulled = false; mesh.userData.count = n; return mesh;
 }
