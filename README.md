@@ -16,7 +16,7 @@ Then open the address Vite prints. For a production build, use `npm run build` a
 
 ## Live site
 
-https://randomtestyashish.github.io/HarryPotter/ is served from the `gh-pages` branch, which holds only the built files (`npm run build -- --base ./`, contents of `dist/`). Settings → Pages must be set to **Deploy from a branch**, `gh-pages`, `/ (root)`. Pushing to `main` does not update it.
+https://randomtestyashish.github.io/HarryPotter/ is served from the `gh-pages` branch, which holds only the built files (`npm run build -- --base ./`, contents of `dist/`). Settings → Pages must be set to **Deploy from a branch**, `gh-pages`, `/ (root)`. Pushing to `main` alone does not update it: commit, then run `tools/deploy.sh`, which pushes `main`, publishes the build and checks the live files.
 
 ## Interaction
 
