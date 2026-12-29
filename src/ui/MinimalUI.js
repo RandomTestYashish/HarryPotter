@@ -9,7 +9,7 @@ export class MinimalUI {
   ready() { document.body.classList.add('ready'); }
   showHint() {
     if (!this.root.querySelector('.mark')) return;
-    this.hint = document.createElement('p'); this.hint.className = 'hint'; this.hint.textContent = 'Drag to look around. Click to wake the lights.';
+    this.hint = document.createElement('p'); this.hint.className = 'hint'; this.hint.textContent = 'Scroll down to the lake. Drag to look around.';
     this.root.append(this.hint);
   }
   hideHint() { this.hint?.classList.add('gone'); }

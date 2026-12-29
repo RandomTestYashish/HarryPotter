@@ -4,8 +4,8 @@ import { Fireflies } from './Particles.js';
 import { Vegetation } from './Landscape.js';
 import { Lake } from './Lake.js';
 
-/** Everything around the building: sky, planting, fireflies and - on tall screens only - the lake of Reference 2. */
-export function Environment({ sky, plate, foliage, data, density }) {
-  const g = new Group(); g.sky = Sky(sky); g.trees = Vegetation(foliage, data.leaf, density); g.flies = Fireflies(data.fireflies); g.lake = Lake(sky, plate);
+/** Everything around the building: sky, planting, fireflies and - once the visitor scrolls - the lake of Reference 2. */
+export function Environment({ sky, boats, foliage, data, density }) {
+  const g = new Group(); g.sky = Sky(sky); g.trees = Vegetation(foliage, data.leaf, density); g.flies = Fireflies(data.fireflies); g.lake = Lake(boats);
   g.add(g.sky, g.trees, g.flies, g.lake); return g;
 }

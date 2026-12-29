@@ -15,6 +15,8 @@ export function Vegetation(buffer, leaf, density = 1) {
         float a = aTint.x, c = cos(a), s = sin(a); vec3 p = position; p.xz = mat2(c, -s, s, c) * p.xz; float b = a * 1.7; p.xy = mat2(cos(b), -sin(b), sin(b), cos(b)) * p.xy;
         vec3 w = p * aPlace.w * 1.25 + aPlace.xyz; vRest = w;
         float h = fract(sin(leaf * 7.13 + a * 3.1) * 437.5); vTint = aTint.yzw * (.35 + 1.05 * h) * (.72 + .5 * p.y);
+        vec2 e = vec2(w.x, -w.y) / -w.z * 1800. + vec2(836., 660.); float away = smoothstep(10., 160., max(-e.x, e.x - 1672.)); // beyond the photo: night canopy
+        vTint = mix(vTint, vec3(.0022, .0062, .0070) * (.3 + 1.2 * h) * (.7 + .6 * p.y), away);
         float gust = sin(uTime * .8 + aPlace.x * .09 + aPlace.y * .13) * .6 + sin(uTime * 1.9 + a * 5. + leaf) * .4;
         w += uWind * gust * aPlace.w * vec3(.10, .035, .03);
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);

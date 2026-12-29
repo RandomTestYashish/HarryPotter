@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { CastleCamera, PHOTO } from './Camera.js';
+import { CastleCamera } from './Camera.js';
 import { CastleModel } from './CastleModel.js';
 import { Environment } from './Environment.js';
 import { Interaction } from './Interaction.js';
@@ -17,7 +17,7 @@ const BASE = import.meta.env.BASE_URL;
 
 export class CastleScene {
   constructor(canvas, { still = false, look = 'plate', dpr, onProgress = () => {}, onFirstUse } = {}) {
-    this.canvas = canvas; this.still = still; this.onProgress = onProgress; this.onFirstUse = onFirstUse; this.look = look; this.time = 0;
+    this.canvas = canvas; this.still = still; this.onProgress = onProgress; this.onFirstUse = onFirstUse; this.look = look; this.time = 0; this.travel = 0;
     this.small = Math.min(innerWidth, innerHeight) < 600; this.motion = still || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NoToneMapping; this.renderer.setClearColor(0x04101d); this.maxDpr = dpr ?? Math.min(devicePixelRatio, this.small ? 1.75 : 2); this.dpr = this.maxDpr;
@@ -30,15 +30,15 @@ export class CastleScene {
       const t = await tl.loadAsync(`${BASE}textures/${n}.webp`); t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace; t.flipY = flip; t.channel = channel; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = aniso;
       if (repeat) t.wrapS = t.wrapT = RepeatWrapping; return t; };
     const files = new FileLoader(mgr), bin = new FileLoader(mgr).setResponseType('arraybuffer');
-    const [gltf, json, foliage, plate, mask, sky, stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag] = await Promise.all([
+    const [gltf, json, foliage, plate, mask, sky, stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag, lake, boats] = await Promise.all([
       new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASE}models/castle.glb`), files.loadAsync(`${BASE}models/scene.json`), bin.loadAsync(`${BASE}models/foliage.bin`), tex('plate'), tex('lightmask', { srgb: false }), tex('sky'),
       tex('stone_albedo', { repeat: true }), tex('stone_normal', { repeat: true, srgb: false }), tex('slate_albedo', { repeat: true }), tex('slate_normal', { repeat: true, srgb: false }),
-      tex('rock_albedo', { repeat: true, channel: 1 }), tex('rock_normal', { repeat: true, srgb: false, channel: 1 }), tex('lightmap-castle', { channel: 1, flip: false }), tex('lightmap-crag', { channel: 1, flip: false })]);
+      tex('rock_albedo', { repeat: true, channel: 1 }), tex('rock_normal', { repeat: true, srgb: false, channel: 1 }), tex('lightmap-castle', { channel: 1, flip: false }), tex('lightmap-crag', { channel: 1, flip: false }), tex('lake'), tex('boats')]);
     rock.repeat.set(16, 3.6); rockN.repeat.set(16, 3.6);
-    shared.uPlate.value = plateWrap(plate); shared.uMask.value = plateWrap(mask); shared.uProjection.value = this.look === 'model' ? 0 : 1;
+    shared.uPlate.value = plateWrap(plate); shared.uMask.value = plateWrap(mask); shared.uLake.value = plateWrap(lake); shared.uProjection.value = this.look === 'model' ? 0 : 1;
     const data = JSON.parse(json);
     this.castle = CastleModel(gltf, { stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag });
-    this.env = Environment({ sky, plate, foliage, data, density: this.small ? .7 : 1 });
+    this.env = Environment({ sky, boats, foliage, data, density: this.small ? .7 : 1 });
     this.sparkles = new Sparkles(); this.scene.add(Lighting(), this.castle, this.env, this.sparkles);
     if (this.look === 'clay') { const { clay } = await import('./clay.js'); clay(this); }
     const rt = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
@@ -46,19 +46,23 @@ export class CastleScene {
     // the plate already carries photographic glow; the modelled look needs its own
     this.bloom = new UnrealBloomPass(new Vector2(4, 4), this.look === 'model' ? .28 : .05, .35, .72); if (this.look !== 'clay') this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     this.env.flies.visible = false; this.env.sky.visible = false; captureDepth(this.renderer, this.scene, this.camera, this.small ? 1024 : 2048); this.env.flies.visible = this.look !== 'clay'; this.env.sky.visible = true;
-    this.resize(); addEventListener('resize', () => this.resize());
+    this.resize(); addEventListener('resize', () => this.resize()); if (!this.motion) addEventListener('scroll', () => this.render(0), { passive: true });
     if (this.motion) this.interaction = new Interaction(this.canvas, this.camera, this.sparkles, this.onFirstUse);
     this.render(0); return this;
   }
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.dpr); this.composer.setSize(w, h);
-    this.sparkles.resize(w, h, this.dpr); this.camera.frame(w / h); this.camera.updateProjectionMatrix(); this.env.lake.visible = this.camera.window.y1 > PHOTO.height + 60;
-    const win = this.camera.window; this.env.flies.material.uniforms.uScale.value = h * this.dpr / (win.y1 - win.y0); if (!this.motion) this.render(0);
+    this.sparkles.resize(w, h, this.dpr); this.camera.frame(w / h); this.camera.updateProjectionMatrix();
+    this.viewH = h; if (!this.motion) this.render(0);
   }
+  /** How far down the page the visitor is, eased at both ends. */
+  scrolled() { const m = document.documentElement.scrollHeight - innerHeight, p = m > 0 ? Math.min(1, Math.max(0, scrollY / m)) : 0; return p * p * (3 - 2 * p); }
   render(dt) {
     this.time += dt; shared.uTime.value = this.time; const a = this.motion * Math.min(1, this.time / 5); shared.uAlive.value = a; shared.uWind.value = a;
-    this.interaction?.update(dt); this.sparkles.update(dt); this.camera.update(this.time, dt, this.motion); this.env.lake.userData.update(this.time, a); this.composer.render(dt);
+    const goal = this.scrolled(), gap = goal - this.travel; this.travel = this.motion ? this.travel + gap * (1 - Math.exp(-dt * 4.5)) : goal; if (Math.abs(gap) < 2e-4) this.travel = goal;
+    this.camera.setTravel(this.travel); shared.uTravel.value = this.travel; const win = this.camera.window; this.env.lake.visible = win.y1 > 1000; this.env.flies.material.uniforms.uScale.value = this.viewH * this.dpr / (win.y1 - win.y0);
+    document.documentElement.style.setProperty('--travel', this.travel.toFixed(3)); this.interaction?.update(dt); this.sparkles.update(dt); this.camera.update(this.time, dt, this.motion); this.env.lake.userData.update(this.time, a); this.composer.render(dt);
   }
   start() {
     if (!this.motion) return this.render(0); this.clock.update(); let slow = 0, frames = 0;

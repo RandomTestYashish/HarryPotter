@@ -11,22 +11,30 @@ const NEAR = 14, FAR = 2400;
 
 export class CastleCamera extends PerspectiveCamera {
   constructor() {
-    super(); this.near = NEAR; this.far = FAR; this.matrixAutoUpdate = true;
+    super(); this.near = NEAR; this.matrixAutoUpdate = true;
     this.window = { x0: 0, x1: 1672, y0: 0, y1: 941 }; this.pointer = { x: 0, y: 0 }; this.eased = { x: 0, y: 0 };
     this.look = { x: 0, y: 0, vx: 0, vy: 0, held: false }; // where the visitor has dragged to
   }
-  /** Choose which part of photo space the viewport shows. 16:9 is exactly Reference 1. */
-  frame(aspect) {
+  /** Opening view. 16:9 is exactly Reference 1; narrower screens crop towards the keep. */
+  _hero(aspect) {
     const { width: W, height: H } = PHOTO, ref = W / H; let w, cx = W / 2, y0;
-    if (Math.abs(aspect - ref) < .006) { this.window = { x0: 0, x1: W, y0: 0, y1: H }; return; }
+    if (Math.abs(aspect - ref) < .006) return { x0: 0, x1: W, y0: 0, y1: H };
     if (aspect > ref) { w = W; const h = w / aspect; y0 = Math.max(0, Math.min(H - h, 95 - (h - 716) * .42)); }
-    else {
-      // narrower screens crop towards the keep, then open up sky above and the lake below (Reference 2)
-      const k = Math.min(1, (ref - aspect) / (ref - .5)); w = W - 640 * k ** 1.15; cx = W / 2 + 12 * k;
-      const extra = w / aspect - H; y0 = extra > 0 ? -extra * .42 : -extra * .3;
-    }
-    this.window = { x0: cx - w / 2, x1: cx + w / 2, y0, y1: y0 + w / aspect };
+    else { const k = Math.min(1, (ref - aspect) / (ref - .5)); w = W - 1030 * k ** 1.15; cx = W / 2 - 30 * k; const extra = w / aspect - H; y0 = extra > 0 ? -extra * .92 : -extra * .3; }
+    return { x0: cx - w / 2, x1: cx + w / 2, y0, y1: y0 + w / aspect };
   }
+  /** Scrolled view: the castle small and far off, the lake and boats of Reference 2 in front. */
+  _lake(aspect) {
+    let w = aspect >= 1 ? Math.min(3000, 1500 * aspect) : Math.min(1500, 2350 * aspect); const h = w / aspect, y1 = aspect < 1 ? 1650 : Math.max(1575 - Math.max(0, 1500 - h), 80 + h), cx = PHOTO.width / 2 + (aspect < 1 ? 20 : 0);
+    return { x0: cx - w / 2, x1: cx + w / 2, y0: y1 - h, y1 };
+  }
+  frame(aspect) { this.hero = this._hero(aspect); this.lake = this._lake(aspect); this._blend(); }
+  /** 0 = Reference 1, 1 = Reference 2. Size changes at a constant rate to the eye. */
+  _blend() {
+    const p = this.travel ?? 0, a = this.hero, b = this.lake, k = b.x1 - b.x0, j = a.x1 - a.x0, w = j * (k / j) ** p, q = Math.abs(k - j) < 1 ? p : (w - j) / (k - j), m = (c) => a[c] + (b[c] - a[c]) * q;
+    this.window = { x0: m('x0'), x1: m('x1'), y0: m('y0'), y1: m('y1') };
+  }
+  setTravel(p) { this.travel = p; if (this.hero) this._blend(); }
   grab() { Object.assign(this.look, { held: true, vx: 0, vy: 0 }); }
   /** Move with the hand, stiffening towards the edge of what the model was built to show. */
   pull(dx, dy, dt) {
@@ -43,7 +51,7 @@ export class CastleCamera extends PerspectiveCamera {
     this._glide(dt); const s = this.smooth ??= { x: 0, y: 0 }, q = 1 - Math.exp(-dt * 11); s.x += (this.look.x - s.x) * q; s.y += (this.look.y - s.y) * q;
     const k = 1 - Math.exp(-dt * 1.6); this.eased.x += (this.pointer.x - this.eased.x) * k; this.eased.y += (this.pointer.y - this.eased.y) * k;
     const ramp = motion * Math.min(1, t / 14) ** 2 * (3 - 2 * Math.min(1, t / 14));
-    this._apply(ramp * 1.7 * Math.sin(t * .055) + motion * this.eased.x * 2.1 + s.x, ramp * .5 * Math.sin(t * .041) - motion * this.eased.y * .8 + s.y, ramp * 2.4 * (1 - Math.cos(t * .048)));
+    this._apply(ramp * 1.7 * Math.sin(t * .055) + motion * this.eased.x * 2.1 + s.x, ramp * .5 * Math.sin(t * .041) - motion * this.eased.y * .8 + s.y, ramp * 2.4 * (1 - Math.cos(t * .048)) * (1 - (this.travel ?? 0)) - 7 * (this.travel ?? 0));
   }
   _apply(x, y, z) {
     const { focal: f, cx, horizon, distance: D } = PHOTO, w = this.window, n = NEAR / f, s = f / D;

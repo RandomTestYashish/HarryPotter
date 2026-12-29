@@ -7,13 +7,13 @@ import { PHOTO } from './Camera.js';
  * anything it cannot see falls back to the baked PBR shading.
  */
 export const shared = {
-  uPlate: { value: null }, uMask: { value: null }, uDepth: { value: null }, uProjection: { value: 1 }, uTime: { value: 0 }, uAlive: { value: 0 }, uWind: { value: 0 },
+  uPlate: { value: null }, uMask: { value: null }, uLake: { value: null }, uTravel: { value: 0 }, uDepth: { value: null }, uProjection: { value: 1 }, uTime: { value: 0 }, uAlive: { value: 0 }, uWind: { value: 0 },
   uNearFar: { value: new Vector2(14, 2400) }, uDepthReady: { value: 0 },
   uTouch: { value: new Vector3() }, uWave: { value: new Vector4() }, // photo px: hover glow (x, y, amount), click ring (x, y, radius, amount)
 };
 
 export const projectionGLSL = /* glsl */`
-  uniform sampler2D uPlate, uMask, uDepth; uniform float uProjection, uTime, uAlive, uDepthReady; uniform vec2 uNearFar; uniform vec3 uTouch; uniform vec4 uWave;
+  uniform sampler2D uPlate, uMask, uDepth, uLake; uniform float uTravel, uProjection, uTime, uAlive, uDepthReady; uniform vec2 uNearFar; uniform vec3 uTouch; uniform vec4 uWave;
   vec2 photoPixel(vec3 p) { return vec2(p.x, -p.y) / -p.z * ${PHOTO.focal.toFixed(1)} + vec2(${PHOTO.cx.toFixed(1)}, ${PHOTO.horizon.toFixed(1)}); }
   float flicker(float phase) {
     float s = phase * 91.7; float slow = sin(uTime * (.35 + phase * .5) + s) * .5 + sin(uTime * (1.3 + phase) + s * 2.3) * .3 + sin(uTime * 5.1 + s * 3.7) * .12;
@@ -23,10 +23,14 @@ export const projectionGLSL = /* glsl */`
     vec2 a = px - uTouch.xy; float r = (length(px - uWave.xy) - uWave.z) / 95.;
     return uTouch.z * .3 * exp(-dot(a, a) / 14000.) + uWave.w * 1.5 * exp(-r * r);
   }
-  vec3 castPlate(vec3 restPos, vec3 model) {
-    if (uProjection < .001) return model;
+  vec3 castHero(vec3 restPos, vec3 model);
+  vec3 castPlate(vec3 restPos, vec3 model) { // Reference 1 above, the far bank of Reference 2 from the foot of the trees down
+    if (uProjection < .001) return model; vec3 c = castHero(restPos, model); vec2 px = photoPixel(restPos); float foot = mix(941., 872., min(1., uTravel * 2.)), bank = smoothstep(foot, foot + 93., px.y);
+    return bank > 0. ? mix(c, texture2D(uLake, vec2((px.x + 900.) / 3500., 1. - (px.y - 850.) / 950.)).rgb, bank * uProjection) : c;
+  }
+  vec3 castHero(vec3 restPos, vec3 model) {
     vec2 px = photoPixel(restPos), size = vec2(${PHOTO.width}., ${PHOTO.height}.), uv = vec2(px.x, size.y - px.y) / size;
-    vec2 out2 = max(max(-px, px - size), 0.); float inside = 1. - smoothstep(0., 90., max(out2.x, out2.y));
+    vec2 out2 = max(max(-px, px - size), 0.); float inside = 1. - smoothstep(0., out2.x > out2.y ? 16. : 90., max(out2.x, out2.y));
     if (inside <= 0. || -restPos.z < 1.) return model;
     vec3 plate = texture2D(uPlate, uv).rgb; vec4 mask = texture2D(uMask, uv);
     float more = stir(px); plate *= mix(1., flicker(mask.g), smoothstep(.05, .6, mask.r)) * (1. + more * (smoothstep(.02, .5, mask.r) * .9 + .28));

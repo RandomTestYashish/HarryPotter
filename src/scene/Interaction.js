@@ -24,7 +24,7 @@ export class Interaction {
     canvas.addEventListener('pointerup', (e) => end(e, true)); canvas.addEventListener('pointercancel', (e) => end(e, false)); canvas.addEventListener('pointerleave', () => { if (this.active === null) { sparkles.lift(); this.idle = 1; } });
   }
   _first() { if (!this.used) { this.used = true; this.onFirstUse(); } }
-  _light(p) { const w = this.camera.window; this.px = w.x0 + p.x / p.w * (w.x1 - w.x0); this.py = w.y0 + p.y / p.h * (w.y1 - w.y0); this.idle = 0; }
+  _light(p) { const w = this.camera.window; const k = (180 + this.camera.position.z) / 180; this.px = 836 + (w.x0 + p.x / p.w * (w.x1 - w.x0) - 836) * k; this.py = 660 + (w.y0 + p.y / p.h * (w.y1 - w.y0) - 660) * k; this.idle = 0; }
   update(dt) {
     this.idle += dt; const want = this.idle < 1 ? 1 : 0; this.glow += (want - this.glow) * (1 - Math.exp(-dt * (want ? 5 : 1.4)));
     const t = shared.uTouch.value, k = 1 - Math.exp(-dt * 9); if (this.px !== undefined) { if (this.glow < .02) t.set(this.px, this.py, 0); t.x += (this.px - t.x) * k; t.y += (this.py - t.y) * k; t.z = this.glow; }

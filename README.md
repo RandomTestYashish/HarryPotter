@@ -20,6 +20,8 @@ https://randomtestyashish.github.io/HarryPotter/ is served from the `gh-pages` b
 
 ## Interaction
 
+Scrolling pulls the view back from Reference 1 to the lake of Reference 2. Its water, far bank and boats are cut from that photo by `tools/textures/make_lake.py` and stand on a real water plane (`src/scene/Lake.js`).
+
 Moving the pointer trails faint amber embers and warms nearby windows. Dragging looks around, glides on release and drifts home. A click or tap sends a ring of light through the castle. It is all off when the visitor prefers reduced motion. See `src/scene/Interaction.js` and `src/scene/Sparkles.js`.
 
 ## How it works
@@ -57,7 +59,7 @@ pip install bpy opencv-python-headless scipy scikit-image
 ```
 
 ```bash
-python tools/textures/segment_sky.py && python tools/textures/make_textures.py
+python tools/textures/segment_sky.py && python tools/textures/make_textures.py && python tools/textures/make_lake.py
 ```
 
 ```bash
