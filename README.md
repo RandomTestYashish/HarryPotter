@@ -22,6 +22,8 @@ https://randomtestyashish.github.io/HarryPotter/ is served from the `gh-pages` b
 
 Scrolling pulls the view back from Reference 1 to the lake of Reference 2. Its water, far bank and boats are cut from that photo by `tools/textures/make_lake.py` and stand on a real water plane (`src/scene/Lake.js`).
 
+A floating switch changes the weather: clear, mist, rain, thunderstorm, snow or aurora. The choice is remembered, and `?weather=snow` links to one directly. Moods live in `src/scene/Weather.js`.
+
 Moving the pointer trails faint amber embers and warms nearby windows. Dragging looks around, glides on release and drifts home. A click or tap sends a ring of light through the castle. It is all off when the visitor prefers reduced motion. See `src/scene/Interaction.js` and `src/scene/Sparkles.js`.
 
 ## How it works
@@ -36,6 +38,7 @@ Moving the pointer trails faint amber embers and warms nearby windows. Dragging 
 | `/?look=model` | The model with its own materials and baked light, no projected photo on it |
 | `/?look=clay` | Bare geometry |
 | add `&still` | Freezes the opening frame |
+| add `&ref` | Restores the exact Reference 1 framing, used for comparisons |
 | add `&ui=0` | Hides the title |
 
 The sky in the first two views is the reference sky with the castle painted out and extended. Leaf colours are sampled from the reference.
@@ -44,7 +47,7 @@ The sky in the first two views is the reference sky with the castle painted out 
 
 | Path | Contents |
 |---|---|
-| `src/scene/` | `CastleScene`, `CastleModel`, `Architecture`, `Environment`, `Landscape`, `Lighting`, `Atmosphere`, `Camera`, `Particles`, `Projection`, `Lake`, `Interaction`, `Sparkles` |
+| `src/scene/` | `CastleScene`, `CastleModel`, `Architecture`, `Environment`, `Landscape`, `Lighting`, `Atmosphere`, `Camera`, `Particles`, `Projection`, `Lake`, `Interaction`, `Sparkles`, `Weather` |
 | `src/ui/` | Title, loader and the no-WebGL fallback |
 | `assets/models/` | `castle.blend` (editable source) and `castle.glb` (uncompressed export) |
 | `public/` | Compressed model and textures the site loads |

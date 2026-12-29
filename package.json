@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview --port 4173",
     "model:compress": "gltf-transform meshopt assets/models/castle.glb public/models/castle.glb --level medium",
-    "qa:shoot": "node tools/qa/shoot.mjs qa/work \"plate:still&ui=0&dpr=1:1672x941\" \"model:still&ui=0&look=model&dpr=1:1672x941\" \"clay:still&ui=0&look=clay&dpr=1:1672x941\"",
+    "qa:shoot": "node tools/qa/shoot.mjs qa/work \"plate:still&ref&ui=0&dpr=1:1672x941\" \"model:still&ref&ui=0&look=model&dpr=1:1672x941\" \"clay:still&ref&ui=0&look=clay&dpr=1:1672x941\"",
     "qa:compare": "python3 tools/qa/compare.py qa/work qa/final"
   },
   "repository": {

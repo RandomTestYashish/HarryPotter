@@ -17,14 +17,27 @@ body { background: #04101d; }
 .hint.gone { animation: none; opacity: 0; }
 @keyframes hint { from { opacity: 0; } to { opacity: .8; } }
 
-/* Title: sits in the open sky left of the keep, then shrinks into the corner with the scroll (--travel: 0..1) */
-.mark { --size: min(7.4vw, 13.2vh); position: absolute; top: max(1.3vw, env(safe-area-inset-top)); left: 2.6vw; opacity: 0; transition: opacity 2.4s ease 1.2s;
-  transform: scale(calc(1 - .62 * min(1, var(--travel, 0) * 1.5))); transform-origin: 0 0; will-change: transform; }
+/* Title: centred in the open sky, shrinks to the top with the scroll (--travel: 0..1) */
+.mark { --size: 11.4vw; position: absolute; top: 3.4vw; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity 2.4s ease 1.2s;
+  transform: translateY(calc(min(1, var(--travel, 0) * 1.5) * -2.6vw)) scale(calc(1 - .68 * min(1, var(--travel, 0) * 1.5))); transform-origin: 50% 0; will-change: transform; }
 .ready .mark { opacity: 1; }
-.mark h1 { font: 700 var(--size)/.98 Almendra, "Iowan Old Style", Palatino, serif; white-space: nowrap; background: linear-gradient(#ffe9b8, #f2b85c 48%, #dc9038 68%, #f3bd66 84%, #e9a94e); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 2px #0008) drop-shadow(0 0 22px #e08a2a38); padding: 0 .06em .08em 0; }
-.mark span { display: block; font-size: .335em; line-height: 1.1; letter-spacing: .012em; padding-left: .12em; }
-.fan { position: absolute; right: 18px; bottom: max(14px, env(safe-area-inset-bottom)); font-size: 13px; color: #a9b4be; text-shadow: 0 1px 6px #000; opacity: 0; transition: opacity 2s 2s; }
+.mark h1 { display: inline-block; font: 700 var(--size)/1 Almendra, "Iowan Old Style", Palatino, serif; white-space: nowrap; background: linear-gradient(#ffe9b8, #f2b85c 48%, #d2822f 82%, #e9a94e); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 2px #0008) drop-shadow(0 0 22px #e08a2a38); padding: 0 .06em .1em; }
+.fan { position: absolute; left: 18px; bottom: max(14px, env(safe-area-inset-bottom)); font-size: 13px; color: #a9b4be; text-shadow: 0 1px 6px #000; opacity: 0; transition: opacity 2s 2s; }
 .ready .fan { opacity: .75; }
-@media (min-aspect-ratio: 19/10) { .mark { --size: min(6vw, 9.4vh); top: 1.4vh; } }
-@media (max-aspect-ratio: 1/1) { .mark { --size: 15.4vw; top: max(34px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; transform-origin: 50% 0; transform: scale(calc(1 - .42 * min(1, var(--travel, 0) * 1.5))); } .mark h1 { padding-right: 0; } .mark span { padding: 0; } .hint { bottom: 46px; } .fan { left: 0; right: 0; text-align: center; } }
-@media (prefers-reduced-motion: reduce) { #scene, .mark, .fan { transition: none; } }
+
+/* Floating weather switch */
+.weather { position: absolute; right: max(18px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: grid; gap: 4px; padding: 6px; border-radius: 30px; background: #06131fb3; box-shadow: 0 0 0 1px #e9a94e33, 0 10px 34px #0009; backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); pointer-events: auto; animation: float 7s ease-in-out infinite; }
+.weather button { font: inherit; position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #b9c2ca; cursor: pointer; display: grid; place-items: center; transition: background .3s, color .3s; }
+.weather svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.weather button:hover { color: #ffe0a3; } .weather button[aria-checked=true] { background: #e9a94e; color: #1a0f03; } .weather button:focus-visible { outline: 2px solid #ffe0a3; outline-offset: 2px; }
+.weather span { position: absolute; right: 56px; white-space: nowrap; font-size: 14px; font-family: inherit; color: #f0dcb4; text-shadow: 0 1px 6px #000, 0 0 2px #000; opacity: 0; transform: translateX(6px); transition: .25s; pointer-events: none; }
+.weather button:hover span, .weather button:focus-visible span { opacity: 1; transform: none; }
+@keyframes float { 50% { translate: 0 -7px; } }
+@media (min-aspect-ratio: 19/10) { .mark { --size: min(9.4vw, 22vh); top: 5vh; } }
+@media (max-aspect-ratio: 6/5) {
+  .mark { --size: 16.5vw; top: max(48px, env(safe-area-inset-top)); transform: scale(calc(1 - .42 * min(1, var(--travel, 0) * 1.5))); }
+  .weather { top: auto; right: auto; left: 50%; bottom: max(38px, calc(env(safe-area-inset-bottom) + 30px)); transform: translateX(-50%); grid-auto-flow: column; gap: 2px; }
+  .weather span { right: auto; left: 50%; bottom: 54px; transform: translateX(-50%); } .weather button:hover span, .weather button:focus-visible span { transform: translateX(-50%); }
+  .hint { bottom: 126px; } .fan { left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) { #scene, .mark, .fan { transition: none; } .weather { animation: none; } }

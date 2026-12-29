@@ -11,17 +11,18 @@ import { Environment } from './Environment.js';
 import { Interaction } from './Interaction.js';
 import { Lighting } from './Lighting.js';
 import { captureDepth, plateWrap, shared } from './Projection.js';
+import { Weather } from './Weather.js';
 import { Sparkles } from './Sparkles.js';
 
 const BASE = import.meta.env.BASE_URL;
 
 export class CastleScene {
-  constructor(canvas, { still = false, look = 'plate', dpr, onProgress = () => {}, onFirstUse } = {}) {
-    this.canvas = canvas; this.still = still; this.onProgress = onProgress; this.onFirstUse = onFirstUse; this.look = look; this.time = 0; this.travel = 0;
+  constructor(canvas, { still = false, look = 'plate', dpr, onProgress = () => {}, onFirstUse, weather = 'clear', exact = false } = {}) {
+    this.canvas = canvas; this.still = still; this.onProgress = onProgress; this.onFirstUse = onFirstUse; this.firstWeather = weather; this.look = look; this.time = 0; this.travel = 0;
     this.small = Math.min(innerWidth, innerHeight) < 600; this.motion = still || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NoToneMapping; this.renderer.setClearColor(0x04101d); this.maxDpr = dpr ?? Math.min(devicePixelRatio, this.small ? 1.75 : 2); this.dpr = this.maxDpr;
-    this.scene = new Scene(); this.camera = new CastleCamera(); this.clock = new Timer();
+    this.scene = new Scene(); this.camera = new CastleCamera(); this.camera.exact = exact; this.clock = new Timer();
   }
   async load() {
     const mgr = new LoadingManager(); mgr.onProgress = (_, a, b) => this.onProgress(a / b);
@@ -39,13 +40,13 @@ export class CastleScene {
     const data = JSON.parse(json);
     this.castle = CastleModel(gltf, { stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag });
     this.env = Environment({ sky, boats, foliage, data, density: this.small ? .7 : 1 });
-    this.sparkles = new Sparkles(); this.scene.add(Lighting(), this.castle, this.env, this.sparkles);
+    this.sparkles = new Sparkles(); this.weather = new Weather(this.small); this.weather.set(this.firstWeather, true); this.scene.add(this.weather, Lighting(), this.castle, this.env, this.sparkles);
     if (this.look === 'clay') { const { clay } = await import('./clay.js'); clay(this); }
     const rt = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.renderer, rt); this.composer.addPass(new RenderPass(this.scene, this.camera));
     // the plate already carries photographic glow; the modelled look needs its own
-    this.bloom = new UnrealBloomPass(new Vector2(4, 4), this.look === 'model' ? .28 : .05, .35, .72); if (this.look !== 'clay') this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
-    this.env.flies.visible = false; this.env.sky.visible = false; captureDepth(this.renderer, this.scene, this.camera, this.small ? 1024 : 2048); this.env.flies.visible = this.look !== 'clay'; this.env.sky.visible = true;
+    this.bloom = new UnrealBloomPass(new Vector2(4, 4), this.look === 'model' ? .28 : .05, .35, .72); this.baseBloom = this.bloom.strength; if (this.look !== 'clay') this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+    this.env.flies.visible = false; this.env.sky.visible = false; this.weather.visible = false; captureDepth(this.renderer, this.scene, this.camera, this.small ? 1024 : 2048); this.env.flies.visible = this.look !== 'clay'; this.env.sky.visible = true; this.weather.visible = true;
     this.resize(); addEventListener('resize', () => this.resize()); if (!this.motion) addEventListener('scroll', () => this.render(0), { passive: true });
     if (this.motion) this.interaction = new Interaction(this.canvas, this.camera, this.sparkles, this.onFirstUse);
     this.render(0); return this;
@@ -53,16 +54,17 @@ export class CastleScene {
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.dpr); this.composer.setSize(w, h);
-    this.sparkles.resize(w, h, this.dpr); this.camera.frame(w / h); this.camera.updateProjectionMatrix();
+    this.sparkles.resize(w, h, this.dpr); this.weather.resize(w, h, this.dpr); this.camera.frame(w / h); this.camera.updateProjectionMatrix();
     this.viewH = h; if (!this.motion) this.render(0);
   }
+  setWeather(id) { this.weather.set(id, !this.motion); if (!this.motion) this.render(0); }
   /** How far down the page the visitor is, eased at both ends. */
   scrolled() { const m = document.documentElement.scrollHeight - innerHeight, p = m > 0 ? Math.min(1, Math.max(0, scrollY / m)) : 0; return p * p * (3 - 2 * p); }
   render(dt) {
     this.time += dt; shared.uTime.value = this.time; const a = this.motion * Math.min(1, this.time / 5); shared.uAlive.value = a; shared.uWind.value = a;
     const goal = this.scrolled(), gap = goal - this.travel; this.travel = this.motion ? this.travel + gap * (1 - Math.exp(-dt * 4.5)) : goal; if (Math.abs(gap) < 2e-4) this.travel = goal;
     this.camera.setTravel(this.travel); shared.uTravel.value = this.travel; const win = this.camera.window; this.env.lake.visible = win.y1 > 1000; this.env.flies.material.uniforms.uScale.value = this.viewH * this.dpr / (win.y1 - win.y0);
-    document.documentElement.style.setProperty('--travel', this.travel.toFixed(3)); this.interaction?.update(dt); this.sparkles.update(dt); this.camera.update(this.time, dt, this.motion); this.env.lake.userData.update(this.time, a); this.composer.render(dt);
+    document.documentElement.style.setProperty('--travel', this.travel.toFixed(3)); this.interaction?.update(dt); this.sparkles.update(dt); this.weather.update(dt, this.time, this.travel, a); if (this.bloom) this.bloom.strength = this.baseBloom + this.weather.now.bloom; this.camera.update(this.time, dt, this.motion); this.env.lake.userData.update(this.time, a); this.composer.render(dt);
   }
   start() {
     if (!this.motion) return this.render(0); this.clock.update(); let slow = 0, frames = 0;

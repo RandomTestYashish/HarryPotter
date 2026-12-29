@@ -15,8 +15,9 @@ export class CastleCamera extends PerspectiveCamera {
     this.window = { x0: 0, x1: 1672, y0: 0, y1: 941 }; this.pointer = { x: 0, y: 0 }; this.eased = { x: 0, y: 0 };
     this.look = { x: 0, y: 0, vx: 0, vy: 0, held: false }; // where the visitor has dragged to
   }
-  /** Opening view. 16:9 is exactly Reference 1; narrower screens crop towards the keep. */
+  /** Opening view: Reference 1 with extra sky for the title. ?ref restores the exact photographed framing for comparisons. */
   _hero(aspect) {
+    if (!this.exact && aspect >= 1.2) { const h = aspect > 1.9 ? 960 : 1850 / aspect, w = h * aspect, y0 = -240 - Math.max(0, h - 1041) * .85; return { x0: PHOTO.width / 2 - w / 2, x1: PHOTO.width / 2 + w / 2, y0, y1: y0 + h }; }
     const { width: W, height: H } = PHOTO, ref = W / H; let w, cx = W / 2, y0;
     if (Math.abs(aspect - ref) < .006) return { x0: 0, x1: W, y0: 0, y1: H };
     if (aspect > ref) { w = W; const h = w / aspect; y0 = Math.max(0, Math.min(H - h, 95 - (h - 716) * .42)); }
@@ -25,7 +26,7 @@ export class CastleCamera extends PerspectiveCamera {
   }
   /** Scrolled view: the castle small and far off, the lake and boats of Reference 2 in front. */
   _lake(aspect) {
-    let w = aspect >= 1 ? Math.min(3000, 1500 * aspect) : Math.min(1500, 2350 * aspect); const h = w / aspect, y1 = aspect < 1 ? 1650 : Math.max(1575 - Math.max(0, 1500 - h), 80 + h), cx = PHOTO.width / 2 + (aspect < 1 ? 20 : 0);
+    let w = aspect >= 1 ? Math.min(3150, 1680 * aspect) : Math.min(1500, 2350 * aspect); const h = w / aspect, y1 = aspect < 1 ? 1650 : h - 90, cx = PHOTO.width / 2 + (aspect < 1 ? 20 : 0);
     return { x0: cx - w / 2, x1: cx + w / 2, y0: y1 - h, y1 };
   }
   frame(aspect) { this.hero = this._hero(aspect); this.lake = this._lake(aspect); this._blend(); }
