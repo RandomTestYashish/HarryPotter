@@ -10,11 +10,11 @@ random.seed(7); rng = np.random.default_rng(7)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import kit
 from kit import Part, P, F, CX, HY, D0, finish
-import castle_parts as cp, windows as W
+import castle_parts as cp, lower_ward as ward, windows as W
 ref = cv2.imread(f'{ROOT}/assets/references/reference-1-architecture.jpg')
 rgb = ref[..., ::-1].astype(np.float32) / 255; lin = rgb ** 2.2
 H_, W_ = rgb.shape[:2]
-parts = cp.parts; T0 = time.time()
+parts = cp.parts + ward.parts; T0 = time.time()
 
 # ---- crag / terrain: a relief whose upper edge is the photographed ridge line -----------------------------------
 RIDGE = [(-900, 760), (-500, 700), (-200, 660), (0, 641), (24, 642), (62, 650), (104, 640), (112, 600), (130, 562), (150, 530), (172, 512), (200, 494), (240, 474), (290, 460), (345, 452), (420, 446), (452, 462),
@@ -80,21 +80,21 @@ NUDGE = sorted(((dx, dy) for dx in np.arange(-6, 6.1, 1) for dy in np.arange(-7,
 def glass(x, y, w, h, dim):
     q = lin[max(0, int(y - h / 2)):int(y + h / 2) + 1, max(0, int(x - w / 2)):int(x + w / 2) + 1].reshape(-1, 3); b = float(np.clip(np.percentile(q.max(1), 75), .55, 1)) * (.10 if dim else 1)
     return (b * 1.15, b * .53, b * .115)
-def build(x, y, w, h, l, hit, nrm, ww, wh, dim, arch=True):
-    k = len(win.f); win.window(hit, nrm, ww, wh, glass(x, y, w, h, dim), arch, l, 'glass', frame=.16 if w > 6 else .11)
+def build(x, y, w, h, l, hit, nrm, ww, wh, dim, arch=True, own=False, bright=None):
+    k = len(win.f); win.window(hit, nrm, ww, wh, bright or glass(x, y, w, h, dim), arch, l, 'ward_glass' if own else 'glass', frame=.16 if w > 6 else .11)
     # stone surrounds belong to the building, so they are baked with it instead of rendering black
-    keep = [i for i in range(k, len(win.f)) if kit.MATS[win.m[i]] != 'glass']
-    for i in keep: frames.add([win.v[j] for j in win.f[i]], [list(range(len(win.f[i])))], 'trim')
+    keep = [i for i in range(k, len(win.f)) if not kit.MATS[win.m[i]].endswith('glass')]
+    for i in keep: frames.add([win.v[j] for j in win.f[i]], [list(range(len(win.f[i])))], 'ward_trim' if own else 'trim')
     for i in reversed(keep): [q.pop(i) for q in (win.f, win.uv, win.m, win.s, win.c)]
     boxes[max(0, int(y - h / 2 - 2)):int(y + h / 2 + 3), max(0, int(x - w / 2 - 2)):int(x + w / 2 + 3)] = True; taken.append((x, y, w, h))
-def put(x, y, w, h, l, dim=False, arch=True):
+def put(x, y, w, h, l, dim=False, arch=True, own=False, bright=None):
     for k in (1, .85, .7):
         for dx, dy in NUDGE:
             X, Y, w1, h1 = x + dx, y + dy, w * k, h * k
             if any(abs(X - a) < (w1 + c) / 2 + 1.6 and abs(Y - b) < (h1 + d) / 2 + 2 for a, b, c, d in taken): continue
             r = wall_at(X, Y, w1, h1)
             if r is None: continue
-            hit, n = r; s_ = hit[1] / F; return build(X, Y, w1, h1, l, hit, n, w1 * s_ / max(.45, abs(n[1])) * .92, h1 * s_ * .95, dim, arch)
+            hit, n = r; s_ = hit[1] / F; return build(X, Y, w1, h1, l, hit, n, w1 * s_ / max(.45, abs(n[1])) * .92, h1 * s_ * .95, dim, arch, own, bright)
     dropped.append((x, y))
 ordered = sorted(W.ALL, key=lambda q: -q[2] * q[3])      # large windows claim their wall first
 for q in ordered: put(*q, (q[0], q[1]) in W.DIM, q not in W.EAST)
@@ -104,13 +104,15 @@ def gable_d(x):
 for x, y, w, h, l in W.GABLE:
     A_, B_ = P(x - w / 2, y, gable_d(x - w / 2) - .0006), P(x + w / 2, y, gable_d(x + w / 2) - .0006); t_ = B_ - A_; n = np.array([t_[1], -t_[0], 0]); n /= np.linalg.norm(n)
     build(x, y, w, h, l, (A_ + B_) / 2, n if n[1] < 0 else -n, np.linalg.norm(t_[:2]) * .9, h * A_[1] / F, False)
-lamps = list(W.LAMPS)
+nmain = len(taken)
+for x, y, w, h, l, dim in ward.windows: b = random.uniform(.55, .95) * (.10 if dim else 1); put(x, y, w, h, l, dim, True, True, (b * 1.12, b * .52, b * .115))
+print('ward windows', len(taken) - nmain, 'of', len(ward.windows)); lamps = list(W.LAMPS) + ward.lamps; wardlamp = set(ward.lamps)
 lampW = []; R, G, B = np.moveaxis(rgb, -1, 0); lum = rgb.max(-1)
 for x, y in lamps:
     hit, nrm = cast(tree, x, y)
     if hit is None: hit = P(x, y, 1.0); nrm = np.array([0, -1, 0])
     c = hit + nrm * .12; lampW.append([*c, x, y])
-    win.lathe(c[1] / D0, [((HY - (c[2] + dz) / c[1] * F), c[0] / c[1] * F + CX - rr / c[1] * F, c[0] / c[1] * F + CX + rr / c[1] * F) for dz, rr in ((.24, .02), (.12, .13), (-.08, .15), (-.2, .05))], 'glass', 8)
+    win.lathe(c[1] / D0, [((HY - (c[2] + dz) / c[1] * F), c[0] / c[1] * F + CX - rr / c[1] * F, c[0] / c[1] * F + CX + rr / c[1] * F) for dz, rr in ((.24, .02), (.12, .13), (-.08, .15), (-.2, .05))], 'ward_glass' if (x, y) in wardlamp else 'glass', 8)
     win.c[-24:] = [(1.0, .58, .20)] * 24
 print('windows', len(taken), 'of', len(W.ALL) + len(W.GABLE), 'dropped', dropped)
 
@@ -138,11 +140,33 @@ for poly, dens, size, bulge in VEG:
         if 0 <= x < W_ and 0 <= y < H_:     # keep clear of lit stonework and bare rock seen in the photo
             r_, g_, b_ = blur[int(y), int(x)]
             if r_ > .16 and g_ < r_ * .52: continue
+        if any(a < x < c and b < y < d_ for a, b, c, d_ in ward.zones): continue
         bump = .5 + .5 * math.sin(x * .031 + 2 * math.sin(y * .017)) * math.sin(y * .043 + 1.7 * math.sin(x * .021))
         td = cp.terrain_d(x, y); d = td - .012 - bulge * bump * rng.uniform(.55, 1)
         c0 = P(x, y, d); s = size * rng.uniform(.7, 1.3) / F * D0 * d
         inst.append([*c0, s, rng.uniform(0, 6.283), *tint(x, y)])
 inst = np.array(inst, np.float32); rng.shuffle(inst); print('foliage clusters', len(inst))
+
+# ---- trees: whole trees on the slopes, sized so their crowns keep to the photographed canopy ----------------------
+def inside(c, x, y): return cv2.pointPolygonTest(c, (float(x), float(y)), False) >= 0
+KIND = ['oak', 'ash', 'elm', 'fir', 'shrub']; grove = []; busy = []
+GROVES = [(VEG[i][0], *q) for i, q in {0: (46, 88, 24), 1: (40, 74, 22), 2: (44, 82, 24), 4: (38, 70, 24), 5: (70, 128, 34), 6: (48, 84, 30), 7: (78, 132, 36), 8: (90, 140, 52)}.items()] + [([(-900, 655), (-20, 645), (-20, 1085), (-900, 1085)], 62, 120, 33), ([(1690, 655), (2700, 700), (2700, 1085), (1690, 1085)], 62, 120, 33)]
+def clash(x, y, h): return any(a < x + h * .22 and x - h * .22 < c and y - h < d and b < y + 3 for a, b, c, d in ward.zones)
+for poly, hmin, hmax, gap in GROVES:
+    c = np.array(poly, np.float32); x0, y0 = c.min(0); x1, y1 = c.max(0)
+    for _ in range(int((x1 - x0) * (y1 - y0) / gap ** 2 * 5)):
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1); near = np.clip((y - 560) / 480, 0, 1); g_ = gap * (.8 + .6 * near)
+        if not inside(c, x, y) or any(abs(x - a) < g_ and abs(y - b) < g_ * .55 for a, b in busy): continue
+        kind = int(rng.choice([0, 1, 2, 3], p=[.34, .25, .25, .16])); h = rng.uniform(hmin, hmax) * (.85 + .5 * near)
+        while h > hmin * .45 and not (inside(c, x, y - h * .90) or y - h * .9 > 700) : h *= .88
+        if clash(x, y, h) or h <= hmin * .45:
+            if clash(x, y, 14): continue
+            kind, h = 4, rng.uniform(13, 22)
+        d = cp.terrain_d(x, y) - .006; busy.append((x, y)); grove.append([*P(x, y + 2, d), h / F * D0 * d, rng.uniform(0, 6.283), *tint(x, y - h * .5), kind, 1. if x < -12 or x > W_ + 12 else 0.])
+    for _ in range(int((x1 - x0) * (y1 - y0) / 1500)):       # undergrowth between them
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        if inside(c, x, y) and not clash(x, y, 12): d = cp.terrain_d(x, y) - .004; grove.append([*P(x, y + 2, d), rng.uniform(12, 26) * (.8 + .5 * np.clip((y - 560) / 480, 0, 1)) / F * D0 * d, rng.uniform(0, 6.283), *tint(x, y), 4, 1. if x < -12 or x > W_ + 12 else 0.])
+grove = np.array(grove, np.float32); print('trees', {k: int((grove[:, 8] == i).sum()) for i, k in enumerate(KIND)})
 
 # ---- fireflies: the tiny yellow-green lights in the trees --------------------------------------------------------
 ff = (lum > .42) & (lum - cv2.GaussianBlur(lum, (0, 0), 5) > .25) & (R > B * 1.3); ff[:560] = False; ff[560:640, 480:1000] = False; ff &= ~boxes
@@ -163,7 +187,12 @@ while len(lights) < 90:
     q = hit + nrm * 3.0 + np.array([0, -.8, -.8]); lights.append([*map(float, q), float(e), int(x), int(y)])
 for x, y in [(368, 436), (386, 438), (404, 436), (424, 436), (404, 350), (664, 372), (682, 384), (697, 392), (672, 345), (870, 250), (905, 250)]:   # faces the photo lights from below-left, clear of their buttresses
     hit, nrm = cast(tree, x, y); q = hit + np.array([-4.2, -5.5, -1.0]); lights.append([*map(float, q), .22, x, y - 14])
-print('uplights', len(lights))
+nphoto = len(lights)
+for x, y, d, e in ward.glows:       # street lamps of the lower ward: fixed, the photo knows nothing of them
+    q = P(x + random.uniform(-6, 6), y - 4, d - .012); lights.append([*map(float, q), .030 * e, -1, -1])
+print('uplights', len(lights), 'of which ward', len(lights) - nphoto)
+for p in parts:
+    if p.name.startswith(('Ward_', 'Ruins_Chapel', 'Ruins_GateArch')): ward.own(p)
 
 # ---- Blender scene ---------------------------------------------------------------------------------------------------
 obs, mats = finish(parts); sc = bpy.context.scene
@@ -189,6 +218,7 @@ os.makedirs(f'{ROOT}/assets/models', exist_ok=True)
 sc['stage'] = 1; bpy.ops.wm.save_as_mainfile(filepath=f'{ROOT}/assets/models/castle.blend', compress=True)
 
 # ---- runtime data (three.js axes: x, z, -y) --------------------------------------------------------------------------
+gr = grove.copy(); gr[:, 1], gr[:, 2] = grove[:, 2], -grove[:, 1]; gr.astype('<f4').tofile(f'{ROOT}/public/models/grove.bin')
 sw = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(float(-p[1]), 3)]
 fi = inst.copy(); fi[:, 1], fi[:, 2] = inst[:, 2], -inst[:, 1]; fi.astype('<f4').tofile(f'{ROOT}/public/models/foliage.bin')
 json.dump(dict(camera=dict(focal=F, cx=CX, horizon=HY, width=W_, height=H_, distance=D0), fireflies=[sw(q) for q in flies], lamps=[sw(q) for q in lampW],
@@ -196,7 +226,7 @@ json.dump(dict(camera=dict(focal=F, cx=CX, horizon=HY, width=W_, height=H_, dist
 
 # ---- quick clay raster for silhouette checks ---------------------------------------------------------------------------
 tris = []; 
-pal = dict(stone=(150, 170, 185), roof=(120, 90, 60), trim=(190, 210, 225), dark=(20, 20, 20), glass=(60, 190, 255), rock=(80, 95, 80), metal=(90, 90, 90), wood=(40, 70, 110))
+pal = dict(stone=(150, 170, 185), roof=(120, 90, 60), trim=(190, 210, 225), dark=(20, 20, 20), glass=(60, 190, 255), rock=(80, 95, 80), metal=(90, 90, 90), wood=(40, 70, 110)); pal.update({'ward_' + k: pal[k] for k in ('stone', 'roof', 'trim', 'glass')})
 for p in parts:
     v = np.array(p.v); 
     for f, m in zip(p.f, p.m):

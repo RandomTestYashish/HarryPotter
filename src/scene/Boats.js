@@ -6,10 +6,9 @@ import { LEVEL, weatherGLSL } from './Weather.js';
 /** Real boats: modelled and lantern-lit in Blender (tools/blender/build_boats.py), rowing in from the far mist as the visitor scrolls. */
 const METRE = 3.35;
 const FLEET = [ // model, resting place (photo px, distance), heading (1 right, -1 left), turn, size, the stretch of scroll it travels in
-  ['L', 1130, 78, -1, .10, 1.10, .02, .66], ['S', 470, 82, 1, -.12, 1.1, .00, .58], ['S', 225, 83.5, 1, .22, 1, .06, .64], ['F', 800, 87, -1, -.2, .85, .12, .72], ['S', 1560, 84, -1, .16, 1, .18, .78],
-  ['F', -80, 82, 1, .1, 1, .22, .82], ['L', 1960, 75, 1, -.14, 1.05, .28, .90], ['S', 640, 73, 1, .26, 1.08, .34, .92], ['S', 1420, 69, -1, -.2, 1.1, .40, .96], ['L', 130, 64, -1, .16, 1.05, .44, 1],
-  ['F', 960, 90, -1, .1, .55, .20, .70], ['F', 1330, 90.5, 1, -.2, .5, .26, .76], ['F', 640, 90.8, 1, .2, .48, .32, .80], ['F', 330, 90, 1, 0, .5, .36, .84], ['F', 1760, 90.5, -1, .1, .48, .40, .88],
-  ['F', 2140, 89, -1, 0, .58, .46, .92], ['F', -330, 89.5, 1, .1, .58, .50, .94], ['F', 1090, 91.6, 1, 0, .38, .54, .96], ['F', 480, 91.8, -1, .1, .36, .58, .98], ['F', 1560, 91.8, 1, 0, .36, .62, 1],
+  ['L', 1180, 71, -1, .16, 1.05, .02, .70], ['S', 380, 77, 1, -.20, 1.05, .00, .62], ['S', 800, 86, -1, .30, 1, .06, .66], ['L', 60, 60, 1, -.24, 1.05, .30, .96], ['S', 1700, 79, -1, .24, 1, .14, .78], ['S', 690, 62, 1, .30, 1.05, .40, 1],
+  ['F', -250, 80, 1, .3, 1, .22, .84], ['F', 2120, 70, -1, -.16, 1, .34, .94], ['F', 1430, 88, 1, -.3, .85, .18, .74], ['F', 90, 88, 1, .2, .8, .24, .78], ['F', 1560, 60, -1, .2, 1, .48, 1], ['F', -560, 88, 1, .1, .8, .44, .92],
+  ['F', 1030, 91, -1, .3, .5, .26, .80], ['F', 470, 91.3, 1, -.2, .42, .34, .86], ['F', 1900, 91, -1, 0, .5, .40, .90], ['F', 1250, 92, 1, .2, .34, .50, .94], ['F', 700, 92, -1, 0, .32, .56, .98], ['F', -60, 91.6, 1, 0, .42, .60, 1],
 ];
 const NAME = { L: 'Boat_Large', S: 'Boat_Small', F: 'Boat_Far' }, smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -30,7 +29,7 @@ export function Boats(buffer, meta, small) {
           else if (id > 3.5 && id < 4.5) a *= .78 + .30 * wn(vP.xy * 85.) * wn(vP.zy * 70. + 5.) + .28 * wf(vP.xy * 6.);
           else if (id > 5.5) a *= .55 + .9 * wn(vec2(vP.x * 60. + vP.z * 60., vP.y * 7.));
           vec3 sky2 = vec3(.030, .058, .100) * (.55 + .45 * n.y), lamp = l * beat * 1.5, c = a * (lamp + sky2); float rim = pow(1. - clamp(dot(-v, n), 0., 1.), 3.); c += rim * (vec3(.010, .019, .032) + lamp * .020); c += shine * lamp * vec3(1., .62, .30) * .02 * pow(max(n.y, 0.), 2.);
-          if (id > 2.5 && id < 3.5) c = vec3(1., .56, .17) * 5.2 * beat; else c = weather(c, vW, n, a * lamp * .5 + lamp * .015, smoothstep(-.02, .22, vP.y));
+          if (id > 2.5 && id < 3.5) { float face = pow(max(dot(-v, n), 0.), 1.4); c = mix(vec3(.95, .34, .055), vec3(1., .66, .26) * 3.4, face) * beat; } else c = weather(c, vW, n, a * lamp * .5 + lamp * .015, smoothstep(-.02, .22, vP.y));
           gl_FragColor = vec4(id > 2.5 && id < 3.5 ? haze(c, vW, vec3(.3, .16, .05)) : max(c, 0.), uFade);
         }` }));
     mesh.frustumCulled = false; mesh.renderOrder = 5 + Math.round((100 - d) * 4); mesh.rotation.order = 'YXZ'; g.add(mesh);

@@ -24,7 +24,7 @@ export class Sparkles extends Group {
     this.embers = new Points(p, new ShaderMaterial({ ...add,
       vertexShader: `attribute vec3 aLook; uniform float uDpr; varying vec2 vL; ${screen} void main() { vL = aLook.yz; gl_Position = place(position.xy); gl_PointSize = aLook.y > .003 ? aLook.x * uDpr : 0.; }`,
       fragmentShader: 'varying vec2 vL; void main() { float d = length(gl_PointCoord - .5) * 2.; vec3 c = mix(vec3(.75, .24, .035), vec3(1., .66, .24), vL.y); gl_FragColor = vec4(c * (exp(-d * d * 20.) * 1.1 + exp(-d * d * 4.5) * .20) * vL.x * smoothstep(1., .7, d), 1.); }' }));
-    for (const o of [this.ribbon, this.embers]) { o.frustumCulled = false; o.renderOrder = 50; this.add(o); }
+    for (const o of [this.ribbon, this.embers]) { o.frustumCulled = false; o.renderOrder = 1000; /* in front of boats, rain and everything else */ this.add(o); }
     this.pool = Array.from({ length: POOL }, () => ({ life: 0 })); this.next = 0;
   }
   _ember(x, y, vx, vy, span, size, curl = 0) { Object.assign(this.pool[this.next], { x, y, vx, vy, life: span, span, size, curl, heat: Math.random(), seed: Math.random() * 6.283 }); this.next = (this.next + 1) % POOL; this.visible = true; }

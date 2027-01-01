@@ -14,6 +14,10 @@ npm run dev
 
 Then open the address Vite prints. For a production build, use `npm run build` and `npm run preview`.
 
+## The lower ward and the woods
+
+Below the castle stands a walled ward of houses, towers and a gate (`tools/blender/lower_ward.py`). It is not in the reference photos; it was added by request and keeps its own stone rather than the projected photo. Trees are whole models with trunks, limbs and leaf sprays (`tools/blender/build_trees.py`). Passengers' cloaks are draped with Blender's cloth solver (`tools/blender/passengers.py`). Reference 1 was sharpened with Real-ESRGAN (`tools/textures/upscale_reference.py`), which also supplies the rock texture.
+
 ## Live site
 
 https://randomtestyashish.github.io/HarryPotter/ is served from the `gh-pages` branch, which holds only the built files (`npm run build -- --base ./`, contents of `dist/`). Settings → Pages must be set to **Deploy from a branch**, `gh-pages`, `/ (root)`. Pushing to `main` alone does not update it: commit, then run `tools/deploy.sh`, which pushes `main`, publishes the build and checks the live files.
@@ -66,7 +70,7 @@ python tools/textures/segment_sky.py && python tools/textures/make_textures.py &
 ```
 
 ```bash
-python tools/blender/build_castle.py && python tools/blender/bake_export.py 2048 20 && npm run model:compress
+python tools/blender/build_trees.py && python tools/blender/build_castle.py && python tools/blender/bake_export.py 2048 20 && npm run model:compress
 ```
 
 `build_castle.py` overwrites `castle.blend`, so keep manual Blender edits in a separate file.

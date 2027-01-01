@@ -2,6 +2,7 @@
    Lantern light is baked with Cycles (shadows and bounce) into a colour attribute.  python tools/blender/build_boats.py [samples] [preview.png]"""
 import bpy, math, os, sys, numpy as np
 from mathutils import noise, Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from passengers import traveller
 ROOT = os.path.abspath(f'{os.path.dirname(os.path.abspath(__file__))}/../..'); SPP = int(sys.argv[1]) if len(sys.argv) > 1 else 64
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 WOOD, DARK, IRON, GLASS, CLOTH, SKIN, HAIR = range(7)      # material id travels in the alpha of the albedo colour
@@ -44,46 +45,26 @@ def hull(m, L, beam, seg):
     for y in np.linspace(-.42, .42, 5): m.box((-.15, y * beam * .62, .085), (L * .60, beam * .10, .018), (.19, .10, .05), WOOD)
     for t in (-.66, -.22, .20, .58): m.box((t * L / 2, 0, .30), (.24, 2 * half(t) * .93, .035), (.33, .18, .085), WOOD)
     return half, sheer
-def person(m, x, y, z, yaw, size, kind, seed, n=30, k=34):
-    """Seated figure under a heavy cloak: a loft whose section goes from pooled hem to shoulders, with hanging folds."""
-    P = [(0, .22, .26, .02), (.10, .29, .29, .01), (.24, .345, .29, 0), (.40, .318, .25, .0), (.54, .305, .222, .008), (.64, .290, .200, .014), (.70, .255, .175, .02), (.745, .190, .140, .025), (.775, .118, .105, .03), (.81, .088, .088, .035)]
-    pz = [p[0] for p in P]; cs, sn = math.cos(yaw), math.sin(yaw); tones = [(.030, .030, .034), (.045, .036, .030), (.026, .034, .040), (.050, .044, .034)]; col = tones[seed % 4]
-    def put(a, b, c): return np.array([x + size * (a * cs - b * sn), y + size * (a * sn + b * cs), z + size * c])
-    R = []
-    for i in range(k):
-        h = pz[-1] * i / (k - 1); w, d, lean = [np.interp(h, pz, [p[j] for p in P]) for j in (1, 2, 3)]; fold = max(0, 1 - h / .72) ** .7
-        row = []
-        for j in range(n):
-            a = 2 * math.pi * j / n; f = 1 + fold * (.085 * math.sin(a * 7 + seed + h * 3) + .05 * math.sin(a * 12 + seed * 2.1 - h * 5)) + .05 * noise.noise(Vector((math.cos(a) * 1.7 + seed * 3, math.sin(a) * 1.7, h * 3.2))); row.append(put(d * math.sin(a) * f + lean, w * math.cos(a) * f, h))
-        R.append(row)
-    m.grid(R, col, CLOTH, True)
-    # head: hooded, or bare with hair
-    hz, hr = .915, .118; H = []; hood = kind == 'hood'
-    for i in range(15):
-        p = math.pi * i / 14; row = []
-        for j in range(20):
-            a = 2 * math.pi * j / 20; r = hr * (1 + (.17 if hood else .05)); X_, Y_, Z_ = r * math.sin(p) * math.cos(a), r * .90 * math.sin(p) * math.sin(a), r * 1.16 * math.cos(p)
-            if hood: b = max(0, -math.cos(a)) * math.sin(p); X_ -= .055 * b * max(0, 1 - abs(p - 1.0)); Z_ += .035 * b * (1 if p < 1.4 else 0); X_ *= 1 + .10 * (Z_ < 0)
-            f = 1 + (.03 if hood else .06) * noise.noise(Vector((X_ * 22, Y_ * 22 + seed, Z_ * 14))); row.append(put(X_ * f + .035, Y_ * f, hz + Z_ * f))
-        H.append(row)
-    hair = {'hood': col, 'dark': (.028, .020, .015), 'red': (.16, .050, .018), 'fair': (.42, .33, .20)}[kind]; m.grid(H, hair, CLOTH if hood else HAIR, True)
-    if not hood:       # face side, ears-to-nape hair fall, collar
-        m.grid([[put(.035 + .055 + .085 * math.sin(p) * math.cos(a), .088 * math.sin(p) * math.sin(a), hz - .02 + .115 * math.cos(p)) for a in np.linspace(-1.5, 1.5, 9)] for p in np.linspace(.35, 2.9, 9)], (.36, .20, .13), SKIN)
-        drop = .30 if kind == 'fair' else .07
-        m.grid([[put(.02 - (.105 + .022 * u) * math.cos(a) * (1 + .08 * math.sin(a * 11 + u * 4)), (.108 + .03 * u) * math.sin(a), hz + .02 - drop * u) for a in np.linspace(-1.35, 1.35, 22)] for u in np.linspace(0, 1, 9)], hair, HAIR)
-        m.tube([put(.03 + .10 * math.cos(a), .105 * math.sin(a), .80 + .012 * math.sin(a * 3)) for a in np.linspace(0, 2 * math.pi, 17)], .032 * size, (.13, .035, .025) if seed % 2 else (.05, .045, .04), CLOTH, 6)
-    else: m.tube([put(-.01 + .12 * math.cos(a), .125 * math.sin(a), .795 + .015 * math.sin(a * 2)) for a in np.linspace(0, 2 * math.pi, 17)], .040 * size, col, CLOTH, 6)
+PEOPLE = {}
+TONE = dict(cloak=[(.060, .062, .074), (.074, .060, .050), (.050, .062, .072), (.080, .070, .056)], scarf=[(.17, .030, .022), (.15, .105, .028), (.030, .085, .055), (.045, .070, .150)], hair=dict(dark=(.040, .027, .018), fair=(.46, .35, .20), red=(.21, .070, .024), hood=(0, 0, 0)), skin=(.42, .245, .165))
+def person(m, x, y, z, yaw, size, kind, seed, lod=1.0):
+    """Places one simulated traveller; each is draped once and reused."""
+    if (kind, seed % 2, lod) not in PEOPLE: PEOPLE[kind, seed % 2, lod] = traveller(kind, seed % 2 * 5 + len(kind), lod)
+    cs, sn = math.cos(yaw), math.sin(yaw); tone = TONE['cloak'][seed % 4]
+    for v, f, part in PEOPLE[kind, seed % 2, lod]:
+        col = {'cloak': tone, 'hood': tone, 'scarf': TONE['scarf'][(seed * 3 + len(kind)) % 4] if kind != 'hood' else tone, 'skin': TONE['skin'], 'hair': TONE['hair'][kind]}[part]
+        m.add([(x + size * (p[0] * cs - p[1] * sn), y + size * (p[0] * sn + p[1] * cs), z + size * p[2]) for p in v], f, col, {'cloak': CLOTH, 'hood': CLOTH, 'scarf': CLOTH, 'skin': SKIN, 'hair': HAIR}[part])
 def lantern(m, p, s, glow):
     p = np.array(p, float); ring = lambda r, z, n=6: [p + [r * s * math.cos(2 * math.pi * i / n), r * s * math.sin(2 * math.pi * i / n), z * s] for i in range(n)]
-    m.grid([ring(.062, -.09), ring(.072, .0), ring(.066, .085)], (1, .60, .22), GLASS, True)
+    m.grid([ring(.060, -.09), ring(.068, -.03), ring(.070, .02), ring(.064, .085)], (1, .60, .22), GLASS, True)
     m.grid([ring(.004, -.118), ring(.088, -.118), ring(.088, -.095), ring(.004, -.092)], (.035, .028, .022), IRON, True)
     m.grid([ring(.086, .086), ring(.086, .098), ring(.050, .135), ring(.030, .170), ring(.034, .178), ring(.003, .200)], (.045, .034, .025), IRON, True)
     for i in range(6): a = 2 * math.pi * i / 6; m.tube([p + [.074 * s * math.cos(a), .074 * s * math.sin(a), z * s] for z in (-.1, 0, .09)], .006 * s, (.035, .028, .022), IRON, 4)
     m.tube([p + [.032 * s * math.cos(a), 0, (.205 + .032 * math.sin(a)) * s] for a in np.linspace(0, 2 * math.pi, 9)], .005 * s, (.035, .028, .022), IRON, 4); glow.append(p)
 BOATS = {}
-def boat(name, L, beam, crew, lamps, seg=34, n=30, k=34):
+def boat(name, L, beam, crew, lamps, seg=34, lod=1.0):
     m, glow = M(), []; half, sheer = hull(m, L, beam, seg)
-    for i, (x, y, yaw, size, kind) in enumerate(crew): person(m, x, y, .17, yaw, size * 1.28, kind, i + len(name), n, k)
+    for i, (x, y, yaw, size, kind) in enumerate(crew): person(m, x, y, .10, yaw, size * 1.30, kind, i + len(name), lod)
     for x, y, h, out, s in lamps:          # iron crook from the gunwale, lantern hanging from its tip
         b = np.array([x, y, .50]); tip = np.array([x + out, y * (1.75 if abs(y) > .3 else 1.0), h + .26 * s])
         m.tube([b, b + [out * .12, 0, (tip[2] - .5) * .6], b + [out * .45, 0, (tip[2] - .5) * 1.0], tip + [-.03 * np.sign(out), 0, .035], tip], (.013, .012, .010, .008, .006), (.05, .036, .025), IRON, 5); lantern(m, tip - [0, 0, .235 * s], s, glow)
@@ -92,7 +73,7 @@ def boat(name, L, beam, crew, lamps, seg=34, n=30, k=34):
 E1 = [(-1.28, .0, .10, 1.02, 'dark'), (-.42, .04, -.14, 1.10, 'fair'), (.52, -.03, .08, .98, 'hood')]
 boat('Boat_Large', 5.2, 1.36, E1, [(2.32, .14, .86, .52, 1.5), (1.72, -.44, .92, .34, 1.6), (-2.05, -.50, .84, -.26, 1.45)])
 boat('Boat_Small', 4.1, 1.26, [(-.95, .16, .2, 1.0, 'hood'), (-.30, -.17, -.2, .96, 'dark'), (.55, .05, .05, .90, 'red')], [(1.80, .14, .86, .44, 1.5), (1.30, -.44, .92, .30, 1.5)])
-boat('Boat_Far', 4.1, 1.26, [(-.95, .12, .2, 1.0, 'hood'), (-.10, -.12, -.2, .96, 'dark'), (.62, .05, .05, .90, 'hood')], [(1.80, .14, .86, .44, 1.6), (-1.62, -.46, .86, -.24, 1.5)], seg=14, n=12, k=11)
+boat('Boat_Far', 4.1, 1.26, [(-.95, .12, .2, 1.0, 'hood'), (-.10, -.12, -.2, .96, 'dark'), (.62, .05, .05, .90, 'hood')], [(1.80, .14, .86, .44, 1.6), (-1.62, -.46, .86, -.24, 1.5)], seg=14, lod=.30)
 mat = bpy.data.materials.new('boat'); mat.use_nodes = True; nt = mat.node_tree; at = nt.nodes.new('ShaderNodeVertexColor'); at.layer_name = 'Albedo'; nt.links.new(at.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color']); nt.nodes['Principled BSDF'].inputs['Roughness'].default_value = .8
 gm = bpy.data.materials.new('lampglass'); gm.use_nodes = True; gb = gm.node_tree.nodes['Principled BSDF']; gb.inputs['Emission Color'].default_value = (1, .55, .18, 1); gb.inputs['Emission Strength'].default_value = 9
 sc.render.engine = 'CYCLES'; sc.cycles.samples = SPP; sc.cycles.max_bounces = 4; w = bpy.data.worlds.new('n'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.03, .06, .12, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .10; sc.world = w

@@ -23,12 +23,28 @@ win = join([o for o in src if o.name == 'Windows'], 'Windows_Web'); hill = join(
 C.hide_render = True
 sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.device = 'CPU'; cy.samples = SPP; cy.max_bounces = 3; cy.diffuse_bounces = 2; cy.use_denoising = False
 sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = True; sc.render.bake.use_pass_color = False; sc.render.bake.margin = 6
+def unfold(me, uv, limit=math.cos(math.radians(42))):
+    """One flat island per patch of like-facing, connected faces. Unlike Smart UV Project it never folds a patch onto itself."""
+    edges = {}; N = [np.array(p.normal[:]) for p in me.polygons]; seen = np.zeros(len(N), bool); order = np.argsort([-p.area for p in me.polygons]); row = 0
+    for p in me.polygons:
+        for k in p.edge_keys: edges.setdefault(k, []).append(p.index)
+    for seed in order:
+        if seen[seed]: continue
+        n = N[seed]; seen[seed] = True; patch, todo = [seed], [seed]
+        while todo:
+            for k in me.polygons[todo.pop()].edge_keys:
+                for f in edges[k]:
+                    if not seen[f] and N[f] @ n > limit: seen[f] = True; patch.append(f); todo.append(f)
+        a = np.cross(n, [0, 0, 1]) if abs(n[2]) < .9 else np.array([1., 0, 0]); a /= np.linalg.norm(a) + 1e-9; b = np.cross(a, n); off = (row % 400) * 60., (row // 400) * 60.; row += 1; c0 = np.array(me.polygons[seed].center[:])
+        for f in patch:
+            for l, v in zip(me.polygons[f].loop_indices, me.polygons[f].vertices): q = np.array(me.vertices[v].co[:]) - c0; uv.data[l].uv = (q @ a + off[0], q @ b + off[1])
+    print('lightmap islands', row)
 def bake(ob, res, unwrap):
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
     uv = ob.data.uv_layers.new(name='Lightmap'); ob.data.uv_layers.active = uv
     if unwrap:
-        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.0006, area_weight=0, correct_aspect=True); bpy.ops.object.mode_set(mode='OBJECT')
+        unfold(ob.data, uv); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
+        bpy.ops.uv.pack_islands(rotate=True, margin=.0007, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT')
     else:   # relief: planar in photo space
         co = np.empty(len(ob.data.vertices) * 3, np.float32); ob.data.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
         li = np.empty(len(ob.data.loops), np.int32); ob.data.loops.foreach_get('vertex_index', li); q = co[li]

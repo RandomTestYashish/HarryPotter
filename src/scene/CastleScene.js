@@ -31,15 +31,14 @@ export class CastleScene {
       const t = await tl.loadAsync(`${BASE}textures/${n}.webp`); t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace; t.flipY = flip; t.channel = channel; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = aniso;
       if (repeat) t.wrapS = t.wrapT = RepeatWrapping; return t; };
     const files = new FileLoader(mgr), bin = new FileLoader(mgr).setResponseType('arraybuffer');
-    const [gltf, json, foliage, plate, mask, sky, stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag, lake, boats, boatMeta] = await Promise.all([
+    const [gltf, json, foliage, plate, mask, sky, stone, stoneN, slate, slateN, lmCastle, lmCrag, lake, boats, boatMeta, trees, treeMeta, grove, leaves, photoRock] = await Promise.all([
       new GLTFLoader(mgr).setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASE}models/castle.glb`), files.loadAsync(`${BASE}models/scene.json`), bin.loadAsync(`${BASE}models/foliage.bin`), tex('plate'), tex('lightmask', { srgb: false }), tex('sky'),
       tex('stone_albedo', { repeat: true }), tex('stone_normal', { repeat: true, srgb: false }), tex('slate_albedo', { repeat: true }), tex('slate_normal', { repeat: true, srgb: false }),
-      tex('rock_albedo', { repeat: true, channel: 1 }), tex('rock_normal', { repeat: true, srgb: false, channel: 1 }), tex('lightmap-castle', { channel: 1, flip: false }), tex('lightmap-crag', { channel: 1, flip: false }), tex('lake'), bin.loadAsync(`${BASE}models/boats.bin`), files.loadAsync(`${BASE}models/boats.json`)]);
-    rock.repeat.set(16, 3.6); rockN.repeat.set(16, 3.6);
+      tex('lightmap-castle', { channel: 1, flip: false }), tex('lightmap-crag', { channel: 1, flip: false }), tex('lake'), bin.loadAsync(`${BASE}models/boats.bin`), files.loadAsync(`${BASE}models/boats.json`), bin.loadAsync(`${BASE}models/trees.bin`), files.loadAsync(`${BASE}models/trees.json`), bin.loadAsync(`${BASE}models/grove.bin`), tex('leaves', { flip: false }), tex('crag_albedo', { repeat: true })]);
     shared.uPlate.value = plateWrap(plate); shared.uMask.value = plateWrap(mask); shared.uLake.value = plateWrap(lake); shared.uProjection.value = this.look === 'model' ? 0 : 1;
     const data = JSON.parse(json);
-    this.castle = CastleModel(gltf, { stone, stoneN, slate, slateN, rock, rockN, lmCastle, lmCrag });
-    this.env = Environment({ sky, boats, boatMeta: JSON.parse(boatMeta), small: this.small, foliage, data, density: this.small ? .7 : 1 });
+    this.castle = CastleModel(gltf, { stone, stoneN, slate, slateN, lmCastle, lmCrag, photoRock });
+    this.env = Environment({ sky, trees, treeMeta: JSON.parse(treeMeta), grove, leaves, look: this.look, boats, boatMeta: JSON.parse(boatMeta), small: this.small, foliage, data, density: this.small ? .7 : 1 });
     this.sparkles = new Sparkles(); this.weather = new Weather(this.small, shared); this.weather.set(this.firstWeather, true); this.scene.add(this.weather, Lighting(), this.castle, this.env, this.sparkles);
     if (this.look === 'clay') { const { clay } = await import('./clay.js'); clay(this); }
     const rt = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });

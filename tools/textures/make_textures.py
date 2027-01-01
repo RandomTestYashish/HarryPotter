@@ -9,7 +9,12 @@ def save(n, im, q=92): cv2.imwrite(f'{OUT}/{n}.webp', im, [cv2.IMWRITE_WEBP_QUAL
 # 1. projection plate: sky removed, building/terrain colours grown outwards, so no blue ever lands on geometry
 solid = ndi.binary_erosion(~sky, iterations=1); idx = ndi.distance_transform_edt(~solid, return_indices=True)[1]
 near = ndi.distance_transform_edt(~solid) < 40
-plate = np.where(near[..., None], ref[idx[0], idx[1]], 12).astype(np.uint8); plate[solid] = ref[solid]; save('plate', plate, 96)
+plate = np.where(near[..., None], ref[idx[0], idx[1]], 12).astype(np.uint8); plate[solid] = ref[solid]; 
+sharp = cv2.imread(f'{ROOT}/assets/references/reference-1-sharp-2x.jpg')          # same picture, sharpened (upscale_reference.py)
+if sharp is not None:
+    so2 = cv2.resize(solid.astype(np.uint8), (W * 2, H * 2), interpolation=cv2.INTER_NEAREST) > 0; d2, i2 = ndi.distance_transform_edt(~so2, return_indices=True); low = lambda q: cv2.GaussianBlur(q.astype(np.float32), (0, 0), 9)
+    sharp = np.clip(sharp.astype(np.float32) * ((low(cv2.resize(ref, (W * 2, H * 2), interpolation=cv2.INTER_CUBIC)) + 1) / (low(sharp) + 1)), 0, 255); plate = np.where((d2 < 80)[..., None], sharp[i2[0], i2[1]], 12).astype(np.uint8)
+save('plate', plate, 93)
 
 # 2. light mask: R = how much a pixel is a light source, G = random phase shared by one window
 f = ref.astype(np.float32) / 255; lum = f.max(-1); warm = np.clip((f[..., 2] - f[..., 0]) * 2, 0, 1)
@@ -76,5 +81,21 @@ sv('stone_albedo', alb * .62); save('stone_normal', normal(hh * .9 + g2 * .10 + 
 yy, xx = np.mgrid[:N, :N]; rh = N // 24; row = yy // rh; sx = (xx + (row % 2) * rh // 2) % rh; t = (yy % rh) / rh; sl = (1 - t) * .0 + t * .8 * np.clip(np.minimum(sx, rh - sx) / 3, 0, 1)
 idt = rng.normal(size=(25, 25))[row % 24, ((xx + (row % 2) * rh // 2) // rh) % 24]
 sv('slate_albedo', np.array([.23, .30, .34]) * np.clip(.42 + .1 * idt + .08 * g2 + .08 * g1, .1, 1)[..., None]); save('slate_normal', normal(sl + g2 * .05, 2.2), 88)
-rk = -np.abs(tfbm(8)) + .5 * -np.abs(tfbm(16)) + .2 * tfbm(64); sv('rock_albedo', np.array([.40, .38, .33]) * np.clip(.5 + .22 * rk, .06, 1)[..., None]); save('rock_normal', normal(rk, 2.6), 88)
 print({f: os.path.getsize(f'{OUT}/{f}') // 1024 for f in sorted(os.listdir(OUT))})
+
+# 5. rock from the photographed cliff itself: sharpened 4x, light flattened, quilted into a seamless tile
+big = f'{ROOT}/assets/references/reference-1-cliff-4x.jpg'
+if os.path.exists(big):
+    src = cv2.imread(big).astype(np.float32); L = cv2.cvtColor(src, cv2.COLOR_BGR2GRAY); low = cv2.GaussianBlur(src, (0, 0), 42); src = src / (low + 5) ; src = src / src.mean((0, 1)); gray = src.mean(-1, keepdims=True); src = np.clip(gray + (src - gray) * .22, 0, None) ** 1.15; g = np.clip(src, .12, 2.6); hs, ws = g.shape[:2]; r5 = np.random.default_rng(4); ok = cv2.boxFilter((L > 7).astype(np.float32), -1, (200, 200), anchor=(0, 0))
+    N, pz, ov = 1024, 232, 64; st = pz - ov; n_ = -(-N // st) ; big_ = np.zeros((n_ * st + ov, n_ * st + ov, 3), np.float32); M = big_.shape[0]; prof = np.minimum(1, (np.arange(pz) + .5) / ov); 
+    for i in range(n_):
+        for j in range(n_):
+            y, x = i * st, j * st; best, bc = None, 1e18
+            for _ in range(70):
+                a, b = int(r5.integers(0, hs - pz)), int(r5.integers(0, ws - pz))
+                if ok[a, b] < .72 and _ < 60: continue
+                q = g[a:a + pz, b:b + pz]; c = (0 if j == 0 else ((q[:, :ov] - big_[y:y + pz, x:x + ov]) ** 2).mean()) + (0 if i == 0 else ((q[:ov] - big_[y:y + ov, x:x + pz]) ** 2).mean())
+                if c < bc: best, bc = q, c
+            w = np.ones((pz, pz)); w *= prof[None] if j else 1; w = w * (prof[:, None] if i else 1); w = w[..., None]; big_[y:y + pz, x:x + pz] = big_[y:y + pz, x:x + pz] * (1 - w) + best * w
+    t = big_[:N + ov, :N + ov]; k = (np.arange(ov) / ov)[None, :, None]; t[:, :ov] = t[:, :ov] * k + t[:, N:N + ov] * (1 - k); t = t[:, :N]; k = k.transpose(1, 0, 2); t[:ov] = t[:ov] * k + t[N:N + ov] * (1 - k); t = t[:N]
+    save('crag_albedo', np.clip((t * np.array([.155, .185, .215])) ** (1 / 2.2) * 255, 0, 255).astype(np.uint8), 88); print('crag tile done')

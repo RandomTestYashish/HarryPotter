@@ -11,7 +11,7 @@ import math, random
 import numpy as np
 
 F, CX, HY, D0 = 1800.0, 836.0, 660.0, 180.0
-MATS = ['stone', 'roof', 'trim', 'dark', 'glass', 'rock', 'metal', 'wood']
+MATS = ['stone', 'roof', 'trim', 'dark', 'glass', 'rock', 'metal', 'wood', 'ward_stone', 'ward_roof', 'ward_trim', 'ward_glass']
 
 
 def P(px, py, d=1.0):
@@ -172,11 +172,12 @@ def finish(parts):
     mats = {}
     look = dict(stone=(.20, .17, .14, .9), roof=(.045, .055, .065, .7), trim=(.27, .23, .18, .85), dark=(.01, .01, .012, 1),
                 glass=(1, .6, .2, .4), rock=(.12, .12, .11, .95), metal=(.05, .05, .05, .4), wood=(.12, .06, .03, .7))
+    for m in MATS: look.setdefault(m, look.get(m.replace('ward_', '')))
     for m in MATS:
         M = bpy.data.materials.new(m); M.use_nodes = True; b = M.node_tree.nodes['Principled BSDF']
         r, g, bl, ro = look[m]
         b.inputs['Base Color'].default_value = (r, g, bl, 1); b.inputs['Roughness'].default_value = ro
-        if m == 'glass':
+        if m.endswith('glass'):
             nt = M.node_tree; a = nt.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'
             nt.links.new(a.outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 3
         mats[m] = M
@@ -192,6 +193,6 @@ def finish(parts):
         me.polygons.foreach_set('use_smooth', p.s)
         col = me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER')
         col.data.foreach_set('color', np.array([[*c, 1] for f, c in zip(p.f, p.c) for _ in f], np.float32).ravel())
-        me.validate(); me.set_sharp_from_angle(angle=math.radians(38))
+        me.validate(); me.set_sharp_from_angle(angle=math.radians(38)); me.polygons.foreach_set('use_smooth', p.s)      # flat parts stay flat
         ob = bpy.data.objects.new(p.name, me); coll.objects.link(ob); obs.append(ob)
     return obs, mats

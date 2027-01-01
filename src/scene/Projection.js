@@ -53,14 +53,23 @@ export const projectionGLSL = /* glsl */`
     return mix(model, mix(plate, fill, hidden), inside * uProjection);
   }`;
 
+/** Real rock, sampled from the photographed cliff and laid on from three sides, so it never stretches. */
+const rockGLSL = /* glsl */`uniform sampler2D uRock;
+  float cn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(41.3, 289.1)), dot(i + vec2(1, 0), vec2(41.3, 289.1)), dot(i + vec2(0, 1), vec2(41.3, 289.1)), dot(i + 1., vec2(41.3, 289.1)))) * 43758.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+  vec4 cragStone(vec3 p) { vec3 g = normalize(cross(dFdx(p), dFdy(p))), w = pow(abs(g), vec3(5.)); w /= w.x + w.y + w.z; p.xy += .5 * vec2(cn(p.yz * .35), cn(p.xz * .35));
+    vec3 a = texture2D(uRock, p.zy * .070).rgb * w.x + texture2D(uRock, p.xz * .070).rgb * w.y + texture2D(uRock, p.xy * .070).rgb * w.z, b = texture2D(uRock, p.zy * .235 + .37).rgb * w.x + texture2D(uRock, p.xz * .235 + .37).rgb * w.y + texture2D(uRock, p.xy * .235 + .37).rgb * w.z;
+    vec3 c = a * (.45 + 1.35 * b) ; float h = dot(a, vec3(.4)) + dot(b, vec3(.25)), up = abs(g.y), moss = smoothstep(.50, .78, up + (cn(p.xz * .8) - .5) * .5 + (cn(p.xy * 3.) - .5) * .25); c = mix(c, vec3(.060, .085, .030) * (.45 + 1.6 * b), moss * .8); return vec4(c * 1.25, h); }
+  vec3 cragBump(vec3 pos, vec3 n, float h, float face) { vec3 sx = dFdx(pos), sy = dFdy(pos), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * face; vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(det) * n - grad * 1.1); }`;
 /** Adds the projection stage to a built-in material. plainWhenHidden: use only the material's own colour where the photo cannot see. */
-export function castOnto(material, { plainWhenHidden = false, dull = 1 } = {}) {
+export function castOnto(material, { plainWhenHidden = false, dull = 1, own = false, rock = null } = {}) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = (modelMatrix * vec4(position, 1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest;\n${(plainWhenHidden ? projectionGLSL.replace('rgb, .8)', 'rgb, 0.)') : projectionGLSL).replace('/*leaf*/', `dull = ${dull.toFixed(2)};`)}`)
+    if (rock) { s.uniforms.uRock = { value: rock }; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${rockGLSL}`).replace('#include <map_fragment>', 'vec4 crag = cragStone(vRest); diffuseColor.rgb *= crag.rgb;').replace('#include <normal_fragment_maps>', 'normal = cragBump(-vViewPosition, normal, crag.a, faceDirection);'); }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest;\n${(plainWhenHidden ? projectionGLSL.replace('rgb, .8)', 'rgb, 0.)') : projectionGLSL).replace('/*leaf*/', `dull = ${dull.toFixed(2)};`).replace('if (uProjection < .001) return model; vec3 c', own ? 'return model; vec3 c' : 'if (uProjection < .001) return model; vec3 c')}`)
       .replace('#include <opaque_fragment>', 'outgoingLight = castPlate(vRest, outgoingLight);\n#include <opaque_fragment>');
   };
+  material.customProgramCacheKey = () => `cast-${dull}-${own}-${plainWhenHidden}-${!!rock}`;
   return material;
 }
 
