@@ -1,17 +1,17 @@
 {
   "plate": {
-    "mean_abs_diff_pct": 0.54,
-    "ssim": 0.9806,
-    "psnr": 36.25
+    "mean_abs_diff_pct": 1.97,
+    "ssim": 0.8961,
+    "psnr": 25.04
   },
   "model": {
-    "mean_abs_diff_pct": 5.2,
-    "ssim": 0.5671,
-    "psnr": 19.45
+    "mean_abs_diff_pct": 5.82,
+    "ssim": 0.5555,
+    "psnr": 18.59
   },
   "geometry_silhouette": {
-    "iou": 0.9773,
+    "iou": 0.9758,
     "median_edge_error_px": 1.0,
-    "p90_edge_error_px": 3.2
+    "p90_edge_error_px": 3.6
   }
 }

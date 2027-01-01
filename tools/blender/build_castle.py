@@ -239,7 +239,7 @@ for p in parts:
         tris.append((q[:, 1].mean(), np.stack([q[:, 0] / q[:, 1] * F + CX, HY - q[:, 2] / q[:, 1] * F], 1), col))
 tris.sort(key=lambda t: -t[0]); S = 2; im = np.zeros((H_ * S, W_ * S, 3), np.uint8); im[:] = (90, 40, 20)
 for _, q, c in tris: cv2.fillPoly(im, [np.round(q * S * 16).astype(np.int32)], c, cv2.LINE_8, 4)
-os.makedirs(f'{ROOT}/qa/work', exist_ok=True); cv2.imwrite(f'{ROOT}/qa/work/clay.png', im)
+os.makedirs(f'{ROOT}/qa/work', exist_ok=True); cv2.imwrite(f'{ROOT}/qa/work/clay_raster.png', im)
 clay = cv2.resize(im, (W_, H_), interpolation=cv2.INTER_NEAREST); sky_m = np.all(clay == (90, 40, 20), -1); sky_r = cv2.imread(f'{ROOT}/assets/references/reference-1-sky-mask.png', 0) > 127
 a, b = ~sky_m, ~sky_r; z = np.s_[100:660]
 ov = (ref * .5).astype(np.uint8); ov[a & ~b] = (60, 60, 255); ov[b & ~a] = (255, 255, 0); cv2.imwrite(f'{ROOT}/qa/work/silhouette.png', ov)
